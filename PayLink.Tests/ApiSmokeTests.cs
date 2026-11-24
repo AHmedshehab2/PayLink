@@ -12,10 +12,10 @@ public class ApiSmokeTests : IClassFixture<WebApplicationFactory<Program>>
     }
 
     [Fact]
-    public async Task WeatherForecastEndpointReturnsSuccess()
+    public async Task HealthEndpointReturnsSuccess()
     {
-        using var response = await _client.GetAsync("/weatherforecast");
+        using var response = await _client.GetAsync("/health");
 
-        Assert.True(response.IsSuccessStatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
     }
 }
