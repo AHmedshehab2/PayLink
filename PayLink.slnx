@@ -1,4 +1,11 @@
 <Solution>
-  <Project Path="PayLink.csproj" />
+  <Folder Name="/src/">
+    <Project Path="src/PayLink.Application/PayLink.Application.csproj" />
+    <Project Path="src/PayLink.Domain/PayLink.Domain.csproj" />
+    <Project Path="src/PayLink.Infrastructure/PayLink.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/PayLink.API/">
+    <Project Path="src/PayLink.API/PayLink.csproj" />
+  </Folder>
   <Project Path="PayLink.Tests/PayLink.Tests.csproj" />
 </Solution>

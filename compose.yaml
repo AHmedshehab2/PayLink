@@ -1,3 +1,4 @@
+
 services:
   app:
     build:
@@ -7,23 +8,24 @@ services:
       - "8080:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Default: "Host=db;Port=5432;Database=paylink;Username=paylink;Password=local-dev-only"
+      ConnectionStrings__Default: "Server=db;Port=3306;Database=paylink;User=paylink;Password=local-dev-only;"
     depends_on:
       db:
         condition: service_healthy
 
   db:
-    image: postgres:17-alpine
+    image: mysql:8.4
     environment:
-      POSTGRES_DB: paylink
-      POSTGRES_USER: paylink
-      POSTGRES_PASSWORD: local-dev-only
+      MYSQL_DATABASE: paylink
+      MYSQL_USER: paylink
+      MYSQL_PASSWORD: local-dev-only
+      MYSQL_ROOT_PASSWORD: root-dev-only
     ports:
-      - "5432:5432"
+      - "3306:3306"
     volumes:
-      - paylink-db-data:/var/lib/postgresql/data
+      - paylink-db-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U paylink -d paylink"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
       interval: 5s
       timeout: 3s
       retries: 10

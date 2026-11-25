@@ -14,4 +14,9 @@
     <Compile Remove="PayLink.Tests/**/*.cs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\PayLink.Infrastructure\PayLink.Infrastructure.csproj" />
+    <ProjectReference Include="..\PayLink.Application\PayLink.Application.csproj" />
+  </ItemGroup>
+
 </Project>
