@@ -1,0 +1,188 @@
+
+classDiagram
+    direction TB
+
+    class User {
+        <<abstract>>
+        +int userId
+        +String name
+        +String email
+        +String phone
+        +String password
+        +register()
+        +login()
+    }
+
+    class Customer {
+        +String verificationLevel
+        +viewBalance()
+        +topUpWallet()
+        +payBill()
+        +viewTransactionHistory()
+    }
+
+    class Agent {
+        +String agentCode
+        +payOnBehalf()
+        +receiveCommission()
+    }
+
+    class Admin {
+        +manageBillers()
+        +manageServices()
+        +manageFees()
+        +manageLimits()
+    }
+
+    class SupportEmployee {
+        +searchPayment()
+        +blockAccount()
+        +unblockAccount()
+        +approveRefund()
+    }
+
+    class Wallet {
+        +int walletId
+        +Decimal availableBalance
+        +Decimal heldBalance
+        +getBalance()
+        +holdFunds()
+        +releaseFunds()
+        +credit()
+    }
+
+    class LedgerEntry {
+        +int entryId
+        +Decimal amount
+        +String entryType
+        +DateTime createdAt
+        +String description
+    }
+
+    class Hold {
+        +int holdId
+        +Decimal amount
+        +String status
+        +DateTime createdAt
+        +release()
+        +capture()
+    }
+
+    class Biller {
+        +int billerId
+        +String name
+        +String type
+        +String status
+        +inquireBill()
+        +sendPayment()
+    }
+
+    class BillerService {
+        +int serviceId
+        +String serviceName
+        +Decimal minAmount
+        +Decimal maxAmount
+        +String requiredFields
+    }
+
+    class Payment {
+        +int paymentId
+        +String reference
+        +String idempotencyKey
+        +Decimal billAmount
+        +Decimal fee
+        +Decimal totalAmount
+        +String status
+        +DateTime createdAt
+        +initiate()
+        +complete()
+        +fail()
+        +refund()
+    }
+
+    class FeeRule {
+        +int ruleId
+        +String feeType
+        +Decimal feeValue
+        +calculateFee()
+    }
+
+    class Commission {
+        +int commissionId
+        +Decimal amount
+        +String status
+        +calculateCommission()
+    }
+
+    class RefundRequest {
+        +int refundId
+        +Decimal amount
+        +String reason
+        +String status
+        +requestRefund()
+        +approveRefund()
+    }
+
+    class Notification {
+        +int notificationId
+        +String channel
+        +String message
+        +String status
+        +int retryCount
+        +send()
+        +retry()
+    }
+
+    class AuditLog {
+        +int logId
+        +String action
+        +String details
+        +DateTime createdAt
+        +recordAction()
+    }
+
+    class SettlementFile {
+        +int fileId
+        +DateTime settlementDate
+        +String fileName
+        +String status
+        +importFile()
+    }
+
+    class ReconciliationReport {
+        +int reportId
+        +DateTime reportDate
+        +int matchedPayments
+        +int unmatchedPayments
+        +generateReport()
+    }
+
+    User <|-- Customer
+    User <|-- Agent
+    User <|-- Admin
+    User <|-- SupportEmployee
+
+    Customer "1" --> "1" Wallet : owns
+    Agent "1" --> "1" Wallet : owns
+
+    Wallet "1" *-- "0..*" LedgerEntry : records
+    Wallet "1" *-- "0..*" Hold : contains
+
+    Customer "1" --> "0..*" Payment : makes
+    Payment "0..*" --> "1" Biller : paidTo
+    Biller "1" *-- "1..*" BillerService : provides
+    Payment "0..*" --> "1" BillerService : uses
+
+    Payment "0..*" --> "1" FeeRule : calculatedBy
+    Payment "1" --> "0..1" Hold : reserves
+    Payment "1" --> "0..1" Commission : generates
+    Agent "1" --> "0..*" Commission : earns
+
+    Payment "1" --> "0..*" RefundRequest : has
+    Customer "1" --> "0..*" RefundRequest : requests
+
+    Payment "1" --> "0..*" Notification : triggers
+    User "1" --> "0..*" AuditLog : performs
+
+    SettlementFile "1" --> "0..*" ReconciliationReport : usedIn
+    ReconciliationReport "1" --> "0..*" Payment : compares

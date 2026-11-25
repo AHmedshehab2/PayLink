@@ -1,0 +1,61 @@
+
+flowchart LR
+    Customer([Customer])
+    Agent([Agent])
+    Admin([Admin])
+    Support([Support Employee])
+    Biller([Biller System])
+    Provider([Notification Provider])
+
+    subgraph PayLink["PayLink System"]
+        UC1([Register Account])
+        UC2([View Wallet Balance])
+        UC3([Top Up Wallet])
+        UC4([View Transaction History])
+        UC5([Browse Billers])
+        UC6([Perform Bill Inquiry])
+        UC7([Calculate Fees])
+        UC8([Pay Bill])
+        UC9([Receive Payment Receipt])
+        UC10([Manage Billers and Services])
+        UC11([Manage Fees and Limits])
+        UC12([Search Payment])
+        UC13([Block / Unblock Account])
+        UC14([View Reconciliation Report])
+        UC15([Pay on Behalf of Customer])
+        UC16([Process Refund])
+        UC17([Check Fraud Rules])
+        UC18([Send Notifications])
+    end
+
+    Customer --> UC1
+    Customer --> UC2
+    Customer --> UC3
+    Customer --> UC4
+    Customer --> UC5
+    Customer --> UC6
+    Customer --> UC8
+    Customer --> UC16
+
+    Agent --> UC15
+    Agent --> UC8
+
+    Admin --> UC10
+    Admin --> UC11
+    Admin --> UC14
+
+    Support --> UC12
+    Support --> UC13
+    Support --> UC16
+
+    Biller <--> UC6
+    Biller <--> UC8
+    Biller <--> UC14
+
+    Provider <--> UC18
+
+    UC8 -.->|includes| UC7
+    UC8 -.->|includes| UC17
+    UC8 -.->|includes| UC18
+    UC8 -.->|includes| UC9
+    UC15 -.->|uses| UC8
