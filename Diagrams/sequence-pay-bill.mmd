@@ -1,0 +1,135 @@
+sequenceDiagram
+  autonumber
+  actor Client as Customer / Agent App
+  participant Ctrl as PaymentController
+  participant PaySvc as PaymentService
+  participant Catalog as BillerCatalogService
+  participant FeeSvc as FeeService (Strategy)
+  participant Fraud as FraudCheckChain
+  participant WalletSvc as WalletService
+  participant Factory as BillerAdapterFactory
+  participant Adapter as BillerAdapter
+  participant Biller as External Biller
+  participant Audit as AuditLogService
+  participant Notify as NotificationService (Observer)
+
+  %% Optional Prior Step: Bill Inquiry
+  Client->>Ctrl: GET /billers/{serviceId}/inquiry?accountId=...
+  activate Ctrl
+  Ctrl->>Catalog: getActiveService(serviceId)
+  Catalog-->>Ctrl: BillerService
+  Ctrl->>Factory: getAdapter(biller.adapterType)
+  Factory-->>Ctrl: BillerAdapter
+  Ctrl->>Adapter: inquireBill(service, accountId)
+  activate Adapter
+  Adapter->>Biller: inquire(accountId)
+  Biller-->>Adapter: billAmount (Decimal)
+  Adapter-->>Ctrl: billAmount
+  deactivate Adapter
+  Ctrl->>FeeSvc: calculateFee(service, billAmount, now)
+  FeeSvc-->>Ctrl: serviceFee, totalAmount
+  Ctrl-->>Client: 200 OK (billAmount, serviceFee, totalAmount)
+  deactivate Ctrl
+
+  %% Execute Bill Payment
+  Client->>Ctrl: POST /payments (Idempotency-Key, serviceId, accountId, amount, [agentId])
+  activate Ctrl
+  Ctrl->>PaySvc: payBill(command)
+  activate PaySvc
+
+  PaySvc->>PaySvc: findByIdempotencyKey(key)
+  alt Duplicate Idempotency Key (Hard Case #1)
+    PaySvc-->>Ctrl: existing PaymentResult
+    Ctrl-->>Client: 200 OK (original result, no double charge)
+  else New Payment Request
+    PaySvc->>Catalog: validateServiceAndAmount(serviceId, amount)
+    Catalog-->>PaySvc: BillerService
+    PaySvc->>FeeSvc: calculateFee(service, amount, now)
+    FeeSvc-->>PaySvc: serviceFee, totalAmount
+    PaySvc->>PaySvc: create Payment [state = Initiated] & record PaymentStateHistory
+
+    PaySvc->>Fraud: check(user, wallet, totalAmount, now)
+    activate Fraud
+    Note right of Fraud: Chain: BlockedAccount -> SingleLimit (5-10k) -><br/>DailyLimit (5k/30k) -> Velocity (>5 in 60s -> 10m block)
+    Fraud-->>PaySvc: FraudCheckResult
+    deactivate Fraud
+
+    alt Fraud Check Failed
+      PaySvc->>PaySvc: transition Initiated -> Rejected
+      PaySvc->>Audit: record(PAYMENT_REJECTED, reason)
+      PaySvc-->>Ctrl: PaymentResult(Rejected, reason)
+      Ctrl-->>Client: 422 Unprocessable Entity (reason)
+    else Fraud Checks Passed
+      PaySvc->>WalletSvc: placeHold(walletId, paymentId, totalAmount)
+      activate WalletSvc
+      Note right of WalletSvc: Transactional lock on Wallet (Hard Case #4):<br/>Checks availableBalance >= totalAmount<br/>(derived from LedgerEntry sum).
+      alt Insufficient Available Funds
+        WalletSvc-->>PaySvc: InsufficientFundsError
+        deactivate WalletSvc
+        PaySvc->>PaySvc: transition Initiated -> Rejected
+        PaySvc->>Audit: record(PAYMENT_REJECTED, "Insufficient funds")
+        PaySvc-->>Ctrl: PaymentResult(Rejected)
+        Ctrl-->>Client: 422 Unprocessable Entity
+      else Hold Created Successfully
+        WalletSvc->>WalletSvc: insert WalletHold(ACTIVE) & LedgerEntry(HOLD, HELD)
+        WalletSvc-->>PaySvc: WalletHold
+        deactivate WalletSvc
+
+        PaySvc->>PaySvc: transition Initiated -> FundsHeld
+        PaySvc->>PaySvc: transition FundsHeld -> SentToBiller
+        PaySvc->>Factory: getAdapter(biller.adapterType)
+        Factory-->>PaySvc: BillerAdapter
+
+        PaySvc->>Adapter: payBill(payment) [timeout = 10s]
+        activate Adapter
+        Adapter->>Biller: sendPaymentRequest(ref, accountId, billAmount)
+
+        alt Biller Confirms Immediately (e.g. ElectroCo)
+          Biller-->>Adapter: 200 Confirmed (billerTxRef)
+          Adapter-->>PaySvc: BillerPaymentResult(CONFIRMED, billerTxRef)
+          deactivate Adapter
+
+          PaySvc->>WalletSvc: captureHoldAndDistribute(hold, serviceFee, agentId)
+          activate WalletSvc
+          WalletSvc->>WalletSvc: mark WalletHold CAPTURED, insert CAPTURE & FEE_INCOME entries
+          opt Agent-assisted payment
+            WalletSvc->>WalletSvc: credit Agent wallet 40% of serviceFee (COMMISSION)
+          end
+          WalletSvc-->>PaySvc: captured
+          deactivate WalletSvc
+
+          PaySvc->>PaySvc: transition SentToBiller -> Completed
+          PaySvc->>Audit: record(PAYMENT_COMPLETED)
+          PaySvc--)Notify: publish PaymentCompletedEvent
+          Note right of Notify: Async SMS + Push (Hard Case #5):<br/>Retried up to 3x, then UNDELIVERED; never fails payment.
+          PaySvc-->>Ctrl: PaymentResult(Completed)
+          Ctrl-->>Client: 200 OK (Completed, receipt)
+
+        else Biller Refuses (e.g. AquaCo error)
+          Biller-->>Adapter: Error / Refused (reason)
+          Adapter-->>PaySvc: BillerPaymentResult(REFUSED, reason)
+          deactivate Adapter
+
+          PaySvc->>PaySvc: transition SentToBiller -> Failed
+          PaySvc->>Audit: record(PAYMENT_FAILED, reason)
+          PaySvc->>PaySvc: trigger Refund Failed Payment flow (release hold -> Refunded)
+          PaySvc-->>Ctrl: PaymentResult(Refunded, reason)
+          Ctrl-->>Client: 200 OK / 400 (Failed & Refunded, reason)
+
+        else Timeout (>10s) or Async Accepted (e.g. TopUpNet)
+          Biller-->>Adapter: TimeoutException / 202 Accepted
+          Adapter-->>PaySvc: BillerPaymentResult(UNKNOWN)
+          deactivate Adapter
+
+          PaySvc->>PaySvc: transition SentToBiller -> Unknown & schedule retry (1, 5, 15m)
+          Note right of PaySvc: Hard Case #2: Money stays HELD in Wallet.<br/>Never refunded automatically while Unknown.
+          PaySvc->>Audit: record(PAYMENT_UNKNOWN)
+          PaySvc-->>Ctrl: PaymentResult(Unknown, "Processing")
+          Ctrl-->>Client: 202 Accepted (being processed)
+        end
+      end
+    end
+  end
+
+  deactivate PaySvc
+  deactivate Ctrl

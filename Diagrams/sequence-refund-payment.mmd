@@ -1,0 +1,87 @@
+sequenceDiagram
+  autonumber
+  participant Trigger as BillerAdapter / CallbackController
+  participant Job as ReconciliationService / RetryScheduler
+  participant PaySvc as PaymentService
+  participant WalletSvc as WalletService
+  participant LedgerRepo as LedgerRepository
+  participant Audit as AuditLogService
+  participant Notify as NotificationService (Observer)
+  actor Gateway as Notification Gateway (SMS / Push)
+
+  %% Trigger: Biller Refusal, Retry Exhaustion, or Reconciliation
+  alt Sync Refusal (AquaCo) or Async Callback ("failed")
+    Trigger->>PaySvc: handleBillerRefusal(paymentId, externalRef, reason)
+    activate PaySvc
+    opt Duplicate Async Callback Check (Hard Case #6)
+      PaySvc->>PaySvc: check BillerCallback idempotencyToken
+      Note right of PaySvc: If duplicate callback or already<br/>Refunded/Completed, ignore & log.
+    end
+  else Retry Refusal or Nightly Reconciliation Finds No Payment
+    Job->>PaySvc: handleReconciliationOrRetryFailure(paymentId, reason)
+    activate PaySvc
+  end
+
+  %% State Guard & Transition to Failed
+  PaySvc->>PaySvc: load Payment with lock
+  alt Payment already Refunded or Final
+    PaySvc-->>Trigger: no-op (idempotent return)
+  else Valid Transition to Failed (SentToBiller -> Failed or Unknown -> Failed)
+    alt Payment in SentToBiller
+      PaySvc->>PaySvc: transition SentToBiller -> Failed & append PaymentStateHistory
+    else Payment in Unknown
+      PaySvc->>PaySvc: transition Unknown -> Failed & append PaymentStateHistory
+    end
+
+    Note over PaySvc: Invariant (Section 2.5): Refund is ONLY executed<br/>after Payment has reached Failed state (never from Unknown).
+
+    %% Release Hold Back to Customer Wallet
+    PaySvc->>WalletSvc: releaseHold(paymentId, walletId, totalAmount)
+    activate WalletSvc
+    WalletSvc->>WalletSvc: acquire Wallet lock (optimistic version check)
+    WalletSvc->>LedgerRepo: findActiveHoldByPaymentId(paymentId)
+    activate LedgerRepo
+    LedgerRepo-->>WalletSvc: WalletHold(status = ACTIVE, amount = totalAmount)
+    deactivate LedgerRepo
+
+    alt Hold already RELEASED
+      WalletSvc-->>PaySvc: already released (idempotent)
+    else Hold is ACTIVE
+      WalletSvc->>LedgerRepo: update WalletHold(status = RELEASED)
+      activate LedgerRepo
+      WalletSvc->>LedgerRepo: insert LedgerEntry(RELEASE_HOLD, AVAILABLE, +totalAmount)
+      Note right of LedgerRepo: Available balance increases and held balance<br/>decreases via append-only LedgerEntry (FR-5).
+      LedgerRepo-->>WalletSvc: saved LedgerEntry
+      deactivate LedgerRepo
+      WalletSvc-->>PaySvc: holdReleased = true
+    end
+    deactivate WalletSvc
+
+    %% Finalize Refunded State & Audit
+    PaySvc->>PaySvc: transition Failed -> Refunded & append PaymentStateHistory
+    PaySvc->>Audit: record(SYSTEM, "HOLD_RELEASED_REFUND", paymentId, failureReason)
+    activate Audit
+    Audit-->>PaySvc: auditId
+    deactivate Audit
+
+    %% Notify Customer (Observer Pattern with 3x Retry)
+    PaySvc--)Notify: publish PaymentFailedEvent(payment, failureReason)
+    activate Notify
+    Notify->>Notify: create Notification records (SMS, PUSH) from failure template
+    loop Up to 3 attempts per channel (Hard Case #5)
+      Notify->>Gateway: send(SMS / Push with clear reason)
+      alt Delivery succeeds
+        Gateway-->>Notify: 200 OK
+        Notify->>Notify: mark Notification SENT
+      else Gateway unavailable / error
+        Gateway-->>Notify: Error
+        Notify->>Notify: increment retryCount
+      end
+    end
+    opt All 3 retries failed
+      Notify->>Notify: mark Notification UNDELIVERED
+    end
+    deactivate Notify
+  end
+
+  deactivate PaySvc
