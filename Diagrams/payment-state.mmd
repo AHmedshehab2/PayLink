@@ -1,0 +1,34 @@
+stateDiagram-v2
+  [*] --> Initiated : Payment created (unique idempotencyKey)
+
+  Initiated --> FundsHeld : Fraud checks pass and wallet has enough funds
+  Initiated --> Rejected : Fraud check fails or funds are insufficient
+
+  FundsHeld --> SentToBiller : Request sent to biller
+
+  SentToBiller --> Completed : Biller confirms (capture hold, credit fee & commission)
+  SentToBiller --> Failed : Biller refuses
+  SentToBiller --> Unknown : No answer within timeout (10s for live billers)
+
+  Unknown --> Completed : Biller later confirms (callback, retry 1/5/15m, or settlement file)
+  Unknown --> Failed : Biller later refuses, or reconciliation finds no payment
+
+  Failed --> Refunded : Hold released to wallet (RELEASE_HOLD ledger entry)
+
+  Completed --> [*]
+  Rejected --> [*]
+  Refunded --> [*]
+
+  note right of Unknown
+    Invariant (Section 2.5):
+    A payment in Unknown is NEVER
+    refunded automatically. Money stays
+    held until the system is sure the
+    biller did not receive it.
+  end note
+
+  note right of Completed
+    Final states: Completed, Rejected, Refunded.
+    No outgoing transitions are permitted
+    from final states.
+  end note

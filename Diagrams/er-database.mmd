@@ -1,0 +1,232 @@
+erDiagram
+  users {
+    uuid id PK
+    varchar full_name
+    varchar phone UK
+    varchar email UK
+    varchar password_hash
+    varchar role "CUSTOMER | AGENT | SUPPORT | ADMIN"
+    varchar verification_level "BASIC | VERIFIED"
+    varchar status "ACTIVE | BLOCKED"
+    timestamp blocked_until
+    timestamp created_at
+    timestamp updated_at
+  }
+
+  wallets {
+    uuid id PK
+    uuid user_id FK "UNIQUE"
+    char currency "EGP"
+    bigint version "Optimistic locking"
+    timestamp created_at
+  }
+
+  wallet_topups {
+    uuid id PK
+    uuid wallet_id FK
+    uuid agent_id FK "nullable"
+    varchar method "CARD | AGENT_CASH"
+    decimal amount "DECIMAL(19,4)"
+    varchar external_ref
+    varchar status
+    timestamp created_at
+  }
+
+  wallet_holds {
+    uuid id PK
+    uuid wallet_id FK
+    uuid payment_id FK "UNIQUE"
+    decimal amount "DECIMAL(19,4)"
+    varchar status "ACTIVE | CAPTURED | RELEASED"
+    timestamp created_at
+    timestamp updated_at
+  }
+
+  ledger_entries {
+    uuid id PK
+    uuid wallet_id FK
+    uuid payment_id FK "nullable"
+    varchar entry_type "TOP_UP | HOLD | RELEASE_HOLD | CAPTURE | FEE_INCOME | COMMISSION | REFUND"
+    varchar balance_bucket "AVAILABLE | HELD"
+    decimal amount "DECIMAL(19,4)"
+    varchar reference
+    varchar description
+    timestamp created_at
+  }
+
+  billers {
+    uuid id PK
+    varchar code UK
+    varchar name
+    varchar category "ELECTRICITY | WATER | MOBILE | INTERNET"
+    varchar adapter_type
+    varchar base_url
+    boolean is_active
+    timestamp created_at
+  }
+
+  biller_services {
+    uuid id PK
+    uuid biller_id FK
+    varchar code
+    varchar name
+    text required_fields_json
+    decimal min_amount "DECIMAL(19,4)"
+    decimal max_amount "DECIMAL(19,4)"
+    varchar fee_type "FIXED | PERCENTAGE | TIERED"
+    text fee_config_json
+    boolean is_active
+  }
+
+  promotions {
+    uuid id PK
+    uuid biller_id FK
+    varchar name
+    timestamp start_date
+    timestamp end_date
+    boolean is_active
+    uuid created_by FK
+  }
+
+  payments {
+    uuid id PK
+    varchar reference UK
+    varchar idempotency_key UK
+    uuid customer_wallet_id FK
+    uuid agent_id FK "nullable"
+    uuid biller_service_id FK
+    varchar account_identifier
+    decimal bill_amount "DECIMAL(19,4)"
+    decimal service_fee "DECIMAL(19,4)"
+    decimal total_amount "DECIMAL(19,4)"
+    decimal agent_commission "DECIMAL(19,4)"
+    varchar state "Initiated | FundsHeld | Rejected | SentToBiller | Completed | Failed | Unknown | Refunded"
+    varchar failure_reason
+    varchar biller_tx_ref
+    int retry_count
+    timestamp next_retry_at
+    timestamp created_at
+    timestamp updated_at
+  }
+
+  payment_state_history {
+    uuid id PK
+    uuid payment_id FK
+    varchar from_state
+    varchar to_state
+    varchar event_name
+    varchar reason
+    timestamp occurred_at
+  }
+
+  refund_requests {
+    uuid id PK
+    uuid payment_id FK "UNIQUE"
+    uuid requested_by FK
+    uuid approved_by FK "nullable"
+    varchar reason
+    varchar status "PENDING | APPROVED | REJECTED"
+    timestamp created_at
+    timestamp decided_at
+  }
+
+  biller_callbacks {
+    uuid id PK
+    uuid payment_id FK "nullable"
+    varchar biller_code
+    varchar external_tx_ref
+    varchar idempotency_token UK
+    text payload_json
+    varchar status "PROCESSED | DUPLICATE_IGNORED | UNMATCHED"
+    timestamp received_at
+  }
+
+  notifications {
+    uuid id PK
+    uuid payment_id FK "nullable"
+    uuid user_id FK
+    varchar channel "SMS | EMAIL | PUSH"
+    varchar template_code
+    varchar recipient
+    text body
+    varchar status "PENDING | SENT | FAILED | UNDELIVERED"
+    int retry_count
+    varchar last_error
+    timestamp created_at
+    timestamp sent_at
+  }
+
+  settlement_files {
+    uuid id PK
+    uuid biller_id FK
+    date settlement_date
+    varchar file_name
+    int total_records
+    varchar status "IMPORTED | RECONCILED"
+    timestamp imported_at
+  }
+
+  reconciliation_discrepancies {
+    uuid id PK
+    uuid settlement_file_id FK
+    uuid payment_id FK "nullable"
+    varchar biller_tx_ref
+    varchar discrepancy_type
+    varchar paylink_state
+    varchar biller_status
+    varchar resolution_status "OPEN | RESOLVED"
+    uuid resolved_by FK "nullable"
+    timestamp created_at
+  }
+
+  system_configs {
+    varchar config_key PK
+    varchar config_value
+    varchar value_type
+    varchar description
+    uuid updated_by FK
+    timestamp updated_at
+  }
+
+  audit_logs {
+    uuid id PK
+    uuid actor_id FK "nullable"
+    varchar actor_type
+    varchar action
+    varchar entity_type
+    varchar entity_id
+    varchar reason
+    text details_json
+    timestamp occurred_at
+  }
+
+  users ||--o| wallets : "owns"
+  users ||--o{ wallet_topups : "agent assists"
+  users ||--o{ payments : "agent executes"
+  users ||--o{ promotions : "admin creates"
+  users ||--o{ notifications : "receives"
+  users ||--o{ system_configs : "updates"
+  users ||--o{ reconciliation_discrepancies : "resolves"
+  users ||--o{ refund_requests : "requests or approves"
+  users ||--o{ audit_logs : "performs"
+
+  wallets ||--o{ wallet_topups : "receives"
+  wallets ||--o{ wallet_holds : "reserves"
+  wallets ||--o{ ledger_entries : "records"
+  wallets ||--o{ payments : "funds"
+
+  billers ||--o{ biller_services : "provides"
+  billers ||--o{ promotions : "has"
+  billers ||--o{ settlement_files : "submits"
+
+  biller_services ||--o{ payments : "billed via"
+
+  payments ||--o| wallet_holds : "backed by"
+  payments ||--o{ ledger_entries : "generates"
+  payments ||--o{ payment_state_history : "logs"
+  payments ||--o| refund_requests : "post-completion"
+  payments ||--o{ biller_callbacks : "receives"
+  payments ||--o{ notifications : "triggers"
+  payments ||--o{ reconciliation_discrepancies : "flagged in"
+
+  settlement_files ||--o{ reconciliation_discrepancies : "produces"
