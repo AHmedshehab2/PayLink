@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MySql.EntityFrameworkCore.Extensions;
 using PayLink.Infrastructure.Data;
+using PayLink.Application.Payments;
 
 namespace PayLink.Infrastructure;
 
@@ -18,6 +19,8 @@ public static class DependencyInjection
 
         services.AddDbContext<PayLinkDbContext>(options =>
             options.UseMySQL(connectionString!));
+        services.AddScoped<IPaymentIdempotencyStore, PaymentIdempotencyStore>();
+        services.AddScoped<PaymentCreationService>();
 
         return services;
     }

@@ -18,7 +18,7 @@ Use `[x]` only when the work is implemented and checked. Use `[~]` for work in p
 - [x] **1.2 Ledger-based wallet domain model** — Ahmed — Added ledger entries, derived available/held balances, hold/release/capture/refund operations in `src/PayLink.Domain/Wallet/`. Domain project build succeeded on 14 Dec; automated tests and persistence still needed.
 - [ ] **1.3 Wallet persistence and database schema/migrations (10+ tables)** — Abo Bakr
 - [ ] **1.4 Account registration, verification, wallet view, top-up, history APIs** — Abo Bakr
-- [ ] **1.5 Payment application service, idempotency, and payment API** — Ahmed
+- [~] **1.5 Payment application service, idempotency, and payment API** — Ahmed — Idempotent create/replay service, EF Core store, unique customer/key index, and `POST /payments` response handling are implemented. Wallet/biller processing and runtime migration setup remain.
 - [ ] **1.6 Biller catalog API and configurable catalog** — Fares
 - [ ] **1.7 Fee rules, promotions, limits, and commissions** — Fares
 - [ ] **1.8 ElectroCo, AquaCo, and TopUpNet mock integrations** — Fares
@@ -31,7 +31,7 @@ Use `[x]` only when the work is implemented and checked. Use `[~]` for work in p
 
 - [ ] **2.1 Unit tests for payment transitions and wallet ledger rules** — Ahmed
 - [ ] **2.2 API/database integration tests** — Abo Bakr
-- [ ] **2.3 Hard case: duplicate payment request produces one charge** — Ahmed
+- [~] **2.3 Hard case: duplicate payment request produces one charge** — Ahmed — Service-level retry/concurrency tests and HTTP retry/conflict tests pass; verify one wallet debit and biller call when payment orchestration is implemented.
 - [ ] **2.4 Hard case: 12-second ElectroCo response leaves payment Unknown and funds held** — Ahmed + Fares
 - [ ] **2.5 Hard case: AquaCo refusal fails payment, releases hold, and sends clear notice** — Fares + Sherif
 - [ ] **2.6 Hard case: concurrent payments cannot create a negative balance** — Abo Bakr
@@ -65,7 +65,7 @@ Use `[x]` only when the work is implemented and checked. Use `[~]` for work in p
 
 ## 5. Current next actions
 
-1. Ahmed: add tests for the payment and wallet domain rules; preserve the red/green/refactor commits as TDD evidence.
+1. Ahmed: add payment and wallet domain-rule tests, connect the payment API to wallet/biller orchestration, and preserve red/green/refactor commits as TDD evidence.
 2. Abo Bakr: implement database persistence and migrations, then connect the wallet model.
 3. Fares: implement biller catalog, fee rules, and mock biller adapters against agreed interfaces.
 4. Sherif: implement notifications/retries and draft the event-driven Notifications/Reconciliation ADR and flow.
