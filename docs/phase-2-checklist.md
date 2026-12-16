@@ -16,8 +16,8 @@ Use `[x]` only when the work is implemented and checked. Use `[~]` for work in p
 
 - [x] **1.1 Payment lifecycle domain model** — Ahmed — Added lifecycle transitions and amount validation in `src/PayLink.Domain/Payments/Payment.cs` and `PaymentStatus.cs`. Domain project build succeeded on 14 Dec; automated tests still needed.
 - [x] **1.2 Ledger-based wallet domain model** — Ahmed — Added ledger entries, derived available/held balances, hold/release/capture/refund operations in `src/PayLink.Domain/Wallet/`. Domain project build succeeded on 14 Dec; automated tests and persistence still needed.
-- [ ] **1.3 Wallet persistence and database schema/migrations (10+ tables)** — Abo Bakr
-- [ ] **1.4 Account registration, verification, wallet view, top-up, history APIs** — Abo Bakr
+- [~] **1.3 Wallet persistence and database schema/migrations (10+ tables)** — Abo Bakr
+- [~] **1.4 Account registration, verification, wallet view, top-up, history APIs** — Abo Bakr
 - [~] **1.5 Payment application service, idempotency, and payment API** — Ahmed — Idempotent create/replay service, EF Core store, unique customer/key index, and `POST /payments` response handling are implemented. Wallet/biller processing and runtime migration setup remain.
 - [ ] **1.6 Biller catalog API and configurable catalog** — Fares
 - [ ] **1.7 Fee rules, promotions, limits, and commissions** — Fares
