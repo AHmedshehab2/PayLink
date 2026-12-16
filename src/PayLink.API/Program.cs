@@ -1,5 +1,7 @@
+
 using PayLink.Infrastructure;
 using PayLink.Infrastructure.Data;
+using PayLink.Application.Billers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,6 +24,17 @@ app.UseHttpsRedirection();
 // API health check
 app.MapGet("/health", () =>
     Results.Ok(new { status = "ok" }));
+
+// Biller catalog API
+app.MapGet("/api/billers", async (
+    IBillerCatalogService billerCatalogService,
+    CancellationToken cancellationToken) =>
+{
+    var billers = await billerCatalogService.GetActiveBillersAsync(
+        cancellationToken);
+
+    return Results.Ok(billers);
+});
 
 // Database connectivity check
 app.MapGet("/health/database", async (PayLinkDbContext dbContext) =>
