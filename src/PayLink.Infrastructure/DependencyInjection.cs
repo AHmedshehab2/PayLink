@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+
 using PayLink.Infrastructure.Data;
 using PayLink.Application.Billers;
 using PayLink.Infrastructure.Billers;
@@ -30,6 +31,10 @@ public static class DependencyInjection
         services.AddScoped<IFeeCalculationService, FeeCalculationService>();
         services.AddScoped<IPaymentLimitService, PaymentLimitService>();
         services.AddScoped<ISystemConfigService, SystemConfigService>();
+
+        // Payment execution
+        services.AddScoped<IPaymentExecutionRepository, EfPaymentExecutionRepository>();
+        services.AddScoped<IBillerPaymentGateway, SimulatedBillerPaymentGateway>();
 
         return services;
     }

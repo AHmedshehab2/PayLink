@@ -27,5 +27,9 @@ public sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<LedgerEn
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(x => new { x.WalletId, x.CreatedAt });
+        // Prevent duplicate commission entries for the same payment.
+        builder.HasIndex(x => x.PaymentId)
+            .IsUnique()
+            .HasFilter("\"payment_id\" IS NOT NULL AND \"entry_type\" = 'Commission'");
     }
 }
