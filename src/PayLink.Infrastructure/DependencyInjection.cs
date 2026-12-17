@@ -2,7 +2,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using MySql.EntityFrameworkCore.Extensions;
 using PayLink.Infrastructure.Data;
 using PayLink.Application.Billers;
 using PayLink.Infrastructure.Billers;
@@ -19,9 +18,9 @@ public static class DependencyInjection
             configuration.GetConnectionString("Default");
 
         services.AddDbContext<PayLinkDbContext>(options =>
-            options.UseMySQL(connectionString!));
+            options.UseNpgsql(connectionString));
 
-        services.AddScoped<IBillerCatalogService, BillerCatalogService>();
+        services.AddScoped<IBillerRepository, BillerCatalogService>();
 
         return services;
     }

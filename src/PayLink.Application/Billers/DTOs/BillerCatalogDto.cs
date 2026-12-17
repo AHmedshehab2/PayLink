@@ -6,5 +6,13 @@ public sealed record BillerCatalogDto(
     string Code,
     string Name,
     string Category,
-    bool IsActive
+    bool IsActive,
+    IReadOnlyList<BillerServiceCatalogDto> Services
+);
+
+public sealed record BillerServiceCatalogDto(
+    Guid Id,
+    string Code,
+    string Name,
+    System.Text.Json.JsonElement RequiredFields
 );

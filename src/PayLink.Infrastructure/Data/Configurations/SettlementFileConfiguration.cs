@@ -15,7 +15,7 @@ public sealed class SettlementFileConfiguration : IEntityTypeConfiguration<Settl
         builder.Property(x => x.BillerId).HasColumnName("biller_id").IsRequired();
         builder.Property(x => x.SettlementDate).HasColumnName("settlement_date").HasConversion(
             d => d.ToDateTime(TimeOnly.MinValue),
-            d => DateOnly.FromDateTime(d)).IsRequired();
+            d => DateOnly.FromDateTime(d)).HasColumnType("date").IsRequired();
         builder.Property(x => x.FileName).HasColumnName("file_name").HasMaxLength(255).IsRequired();
         builder.Property(x => x.TotalRecords).HasColumnName("total_records").IsRequired();
         builder.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(30).IsRequired();

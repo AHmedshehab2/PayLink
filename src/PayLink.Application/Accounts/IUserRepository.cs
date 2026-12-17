@@ -1,0 +1,21 @@
+using PayLink.Domain.Entities;
+
+namespace PayLink.Application.Accounts;
+
+public interface IUserRepository
+{
+    Task<bool> ExistsByEmailOrPhoneAsync(
+        string normalizedEmail,
+        string phone,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Persists the customer and their initial wallet atomically.</summary>
+    Task AddCustomerWithWalletAsync(
+        User customer,
+        Wallet wallet,
+        CancellationToken cancellationToken = default);
+
+    Task<User?> GetByIdAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    Task SaveAsync(User user, CancellationToken cancellationToken = default);
+}
