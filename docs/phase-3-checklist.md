@@ -7,7 +7,7 @@ Use `[x]` only when implemented and checked, `[~]` while active, and `[ ]` when 
 
 ## Foundation and catalog
 
-- [x] **3.1 Application dependency injection** — `AddApplication` registers application handlers.
+- [x] **3.1 Application dependency injection** — `AddApplication` registers the backed catalog workflow; account and wallet handlers have separate opt-in registration methods until their Infrastructure ports are implemented.
 - [x] **3.2 Biller catalog query** — Query, handler, and response DTO use a repository port; Infrastructure implements the port and API calls the handler. API build succeeds (17 Dec); automated tests remain.
 - [x] **3.3 Catalog response includes active services and required input fields** — `/api/billers` now returns active services and structured required-field JSON (17 Dec); API build succeeds. Automated tests remain.
 
