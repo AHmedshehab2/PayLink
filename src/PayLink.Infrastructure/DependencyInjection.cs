@@ -7,6 +7,10 @@ using PayLink.Application.Billers;
 using PayLink.Infrastructure.Billers;
 using PayLink.Application.Fees;
 using PayLink.Infrastructure.Fees;
+using PayLink.Application.Payments;
+using PayLink.Infrastructure.Payments;
+using PayLink.Application.SystemConfigs;
+using PayLink.Infrastructure.SystemConfigs;
 
 namespace PayLink.Infrastructure;
 
@@ -24,6 +28,8 @@ public static class DependencyInjection
 
         services.AddScoped<IBillerRepository, BillerCatalogService>();
         services.AddScoped<IFeeCalculationService, FeeCalculationService>();
+        services.AddScoped<IPaymentLimitService, PaymentLimitService>();
+        services.AddScoped<ISystemConfigService, SystemConfigService>();
 
         return services;
     }
