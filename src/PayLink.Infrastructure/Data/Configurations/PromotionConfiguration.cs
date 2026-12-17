@@ -19,9 +19,16 @@ public sealed class PromotionConfiguration : IEntityTypeConfiguration<Promotion>
         builder.Property(x => x.IsActive).HasColumnName("is_active").IsRequired();
         builder.Property(x => x.CreatedBy).HasColumnName("created_by").IsRequired();
 
+        builder.HasOne(x => x.Biller)
+            .WithMany()
+            .HasForeignKey(x => x.BillerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasOne(x => x.Creator)
             .WithMany()
             .HasForeignKey(x => x.CreatedBy)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(x => new { x.BillerId, x.IsActive });
     }
 }
