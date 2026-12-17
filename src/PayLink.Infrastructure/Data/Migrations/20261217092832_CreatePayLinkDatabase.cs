@@ -11,67 +11,62 @@ namespace PayLink.Infrastructure.Data.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AlterDatabase()
-                .Annotation("MySQL:Charset", "utf8mb4");
-
             migrationBuilder.CreateTable(
                 name: "billers",
                 columns: table => new
                 {
-                    id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    code = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: false),
-                    name = table.Column<string>(type: "varchar(200)", maxLength: 200, nullable: false),
-                    category = table.Column<string>(type: "varchar(30)", maxLength: 30, nullable: false),
-                    adapter_type = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: false),
-                    base_url = table.Column<string>(type: "varchar(500)", maxLength: 500, nullable: false),
-                    is_active = table.Column<bool>(type: "tinyint(1)", nullable: false),
-                    created_at = table.Column<DateTimeOffset>(type: "datetime", nullable: false)
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    code = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    category = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    adapter_type = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    base_url = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                    is_active = table.Column<bool>(type: "boolean", nullable: false),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_billers", x => x.id);
-                })
-                .Annotation("MySQL:Charset", "utf8mb4");
+                });
 
             migrationBuilder.CreateTable(
                 name: "users",
                 columns: table => new
                 {
-                    id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    full_name = table.Column<string>(type: "varchar(200)", maxLength: 200, nullable: false),
-                    phone = table.Column<string>(type: "varchar(32)", maxLength: 32, nullable: false),
-                    email = table.Column<string>(type: "varchar(200)", maxLength: 200, nullable: false),
-                    password_hash = table.Column<string>(type: "varchar(500)", maxLength: 500, nullable: false),
-                    role = table.Column<string>(type: "varchar(20)", maxLength: 20, nullable: false),
-                    verification_level = table.Column<string>(type: "varchar(20)", maxLength: 20, nullable: false),
-                    status = table.Column<string>(type: "varchar(20)", maxLength: 20, nullable: false),
-                    blocked_until = table.Column<DateTimeOffset>(type: "datetime", nullable: true),
-                    created_at = table.Column<DateTimeOffset>(type: "datetime", nullable: false),
-                    updated_at = table.Column<DateTimeOffset>(type: "datetime", nullable: false)
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    full_name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    phone = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    email = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    password_hash = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                    role = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    verification_level = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    blocked_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_users", x => x.id);
-                })
-                .Annotation("MySQL:Charset", "utf8mb4");
+                });
 
             migrationBuilder.CreateTable(
                 name: "biller_services",
                 columns: table => new
                 {
-                    id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    biller_id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    code = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: false),
-                    name = table.Column<string>(type: "varchar(200)", maxLength: 200, nullable: false),
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    biller_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    code = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     required_fields_json = table.Column<string>(type: "text", nullable: false),
-                    min_amount = table.Column<decimal>(type: "decimal(19,4)", precision: 19, scale: 4, nullable: false),
-                    max_amount = table.Column<decimal>(type: "decimal(19,4)", precision: 19, scale: 4, nullable: false),
-                    fee_type = table.Column<string>(type: "varchar(30)", maxLength: 30, nullable: false),
-                    fee_value = table.Column<decimal>(type: "decimal(19,4)", precision: 19, scale: 4, nullable: false),
-                    min_fee = table.Column<decimal>(type: "decimal(19,4)", precision: 19, scale: 4, nullable: true),
-                    tier_threshold = table.Column<decimal>(type: "decimal(19,4)", precision: 19, scale: 4, nullable: true),
-                    tier_fee_above_threshold = table.Column<decimal>(type: "decimal(19,4)", precision: 19, scale: 4, nullable: true),
-                    is_active = table.Column<bool>(type: "tinyint(1)", nullable: false)
+                    min_amount = table.Column<decimal>(type: "numeric(19,4)", precision: 19, scale: 4, nullable: false),
+                    max_amount = table.Column<decimal>(type: "numeric(19,4)", precision: 19, scale: 4, nullable: false),
+                    fee_type = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    fee_value = table.Column<decimal>(type: "numeric(19,4)", precision: 19, scale: 4, nullable: false),
+                    min_fee = table.Column<decimal>(type: "numeric(19,4)", precision: 19, scale: 4, nullable: true),
+                    tier_threshold = table.Column<decimal>(type: "numeric(19,4)", precision: 19, scale: 4, nullable: true),
+                    tier_fee_above_threshold = table.Column<decimal>(type: "numeric(19,4)", precision: 19, scale: 4, nullable: true),
+                    is_active = table.Column<bool>(type: "boolean", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -82,20 +77,19 @@ namespace PayLink.Infrastructure.Data.Migrations
                         principalTable: "billers",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
-                })
-                .Annotation("MySQL:Charset", "utf8mb4");
+                });
 
             migrationBuilder.CreateTable(
                 name: "settlement_files",
                 columns: table => new
                 {
-                    id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    biller_id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    settlement_date = table.Column<DateTime>(type: "datetime(6)", nullable: false),
-                    file_name = table.Column<string>(type: "varchar(255)", maxLength: 255, nullable: false),
-                    total_records = table.Column<int>(type: "int", nullable: false),
-                    status = table.Column<string>(type: "varchar(30)", maxLength: 30, nullable: false),
-                    imported_at = table.Column<DateTimeOffset>(type: "datetime", nullable: false)
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    biller_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    settlement_date = table.Column<DateTime>(type: "date", nullable: false),
+                    file_name = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: false),
+                    total_records = table.Column<int>(type: "integer", nullable: false),
+                    status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    imported_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -106,22 +100,21 @@ namespace PayLink.Infrastructure.Data.Migrations
                         principalTable: "billers",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
-                })
-                .Annotation("MySQL:Charset", "utf8mb4");
+                });
 
             migrationBuilder.CreateTable(
                 name: "audit_logs",
                 columns: table => new
                 {
-                    id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    actor_id = table.Column<Guid>(type: "char(36)", nullable: true),
-                    actor_type = table.Column<string>(type: "varchar(30)", maxLength: 30, nullable: false),
-                    action = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: false),
-                    entity_type = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: false),
-                    entity_id = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: false),
-                    reason = table.Column<string>(type: "varchar(500)", maxLength: 500, nullable: false),
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    actor_id = table.Column<Guid>(type: "uuid", nullable: true),
+                    actor_type = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    action = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    entity_type = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    entity_id = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
+                    reason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
                     details_json = table.Column<string>(type: "text", nullable: true),
-                    occurred_at = table.Column<DateTimeOffset>(type: "datetime", nullable: false)
+                    occurred_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -132,20 +125,19 @@ namespace PayLink.Infrastructure.Data.Migrations
                         principalTable: "users",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
-                })
-                .Annotation("MySQL:Charset", "utf8mb4");
+                });
 
             migrationBuilder.CreateTable(
                 name: "promotions",
                 columns: table => new
                 {
-                    id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    biller_id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    name = table.Column<string>(type: "varchar(200)", maxLength: 200, nullable: false),
-                    start_date = table.Column<DateTimeOffset>(type: "datetime", nullable: false),
-                    end_date = table.Column<DateTimeOffset>(type: "datetime", nullable: false),
-                    is_active = table.Column<bool>(type: "tinyint(1)", nullable: false),
-                    created_by = table.Column<Guid>(type: "char(36)", nullable: false)
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    biller_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    start_date = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    end_date = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    is_active = table.Column<bool>(type: "boolean", nullable: false),
+                    created_by = table.Column<Guid>(type: "uuid", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -162,19 +154,18 @@ namespace PayLink.Infrastructure.Data.Migrations
                         principalTable: "users",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
-                })
-                .Annotation("MySQL:Charset", "utf8mb4");
+                });
 
             migrationBuilder.CreateTable(
                 name: "system_configs",
                 columns: table => new
                 {
-                    config_key = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: false),
-                    config_value = table.Column<string>(type: "varchar(500)", maxLength: 500, nullable: false),
-                    value_type = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: false),
-                    description = table.Column<string>(type: "varchar(500)", maxLength: 500, nullable: false),
-                    updated_by = table.Column<Guid>(type: "char(36)", nullable: true),
-                    updated_at = table.Column<DateTimeOffset>(type: "datetime", nullable: false)
+                    config_key = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    config_value = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                    value_type = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    description = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                    updated_by = table.Column<Guid>(type: "uuid", nullable: true),
+                    updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -185,18 +176,17 @@ namespace PayLink.Infrastructure.Data.Migrations
                         principalTable: "users",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
-                })
-                .Annotation("MySQL:Charset", "utf8mb4");
+                });
 
             migrationBuilder.CreateTable(
                 name: "wallets",
                 columns: table => new
                 {
-                    id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    user_id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    currency = table.Column<string>(type: "varchar(3)", maxLength: 3, nullable: false),
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    currency = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false),
                     version = table.Column<long>(type: "bigint", nullable: false),
-                    created_at = table.Column<DateTimeOffset>(type: "datetime", nullable: false)
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -207,31 +197,30 @@ namespace PayLink.Infrastructure.Data.Migrations
                         principalTable: "users",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
-                })
-                .Annotation("MySQL:Charset", "utf8mb4");
+                });
 
             migrationBuilder.CreateTable(
                 name: "payments",
                 columns: table => new
                 {
-                    id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    reference = table.Column<string>(type: "varchar(64)", maxLength: 64, nullable: false),
-                    idempotency_key = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: false),
-                    customer_wallet_id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    agent_id = table.Column<Guid>(type: "char(36)", nullable: true),
-                    biller_service_id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    account_identifier = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: false),
-                    bill_amount = table.Column<decimal>(type: "decimal(19,4)", precision: 19, scale: 4, nullable: false),
-                    service_fee = table.Column<decimal>(type: "decimal(19,4)", precision: 19, scale: 4, nullable: false),
-                    total_amount = table.Column<decimal>(type: "decimal(19,4)", precision: 19, scale: 4, nullable: false),
-                    agent_commission = table.Column<decimal>(type: "decimal(19,4)", precision: 19, scale: 4, nullable: false),
-                    state = table.Column<string>(type: "varchar(30)", maxLength: 30, nullable: false),
-                    failure_reason = table.Column<string>(type: "varchar(500)", maxLength: 500, nullable: true),
-                    biller_tx_ref = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: true),
-                    retry_count = table.Column<int>(type: "int", nullable: false),
-                    next_retry_at = table.Column<DateTimeOffset>(type: "datetime", nullable: true),
-                    created_at = table.Column<DateTimeOffset>(type: "datetime", nullable: false),
-                    updated_at = table.Column<DateTimeOffset>(type: "datetime", nullable: false)
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    reference = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    idempotency_key = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
+                    customer_wallet_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    agent_id = table.Column<Guid>(type: "uuid", nullable: true),
+                    biller_service_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    account_identifier = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
+                    bill_amount = table.Column<decimal>(type: "numeric(19,4)", precision: 19, scale: 4, nullable: false),
+                    service_fee = table.Column<decimal>(type: "numeric(19,4)", precision: 19, scale: 4, nullable: false),
+                    total_amount = table.Column<decimal>(type: "numeric(19,4)", precision: 19, scale: 4, nullable: false),
+                    agent_commission = table.Column<decimal>(type: "numeric(19,4)", precision: 19, scale: 4, nullable: false),
+                    state = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    failure_reason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    biller_tx_ref = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: true),
+                    retry_count = table.Column<int>(type: "integer", nullable: false),
+                    next_retry_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -254,21 +243,20 @@ namespace PayLink.Infrastructure.Data.Migrations
                         principalTable: "wallets",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
-                })
-                .Annotation("MySQL:Charset", "utf8mb4");
+                });
 
             migrationBuilder.CreateTable(
                 name: "wallet_topups",
                 columns: table => new
                 {
-                    id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    wallet_id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    agent_id = table.Column<Guid>(type: "char(36)", nullable: true),
-                    method = table.Column<string>(type: "varchar(30)", maxLength: 30, nullable: false),
-                    amount = table.Column<decimal>(type: "decimal(19,4)", precision: 19, scale: 4, nullable: false),
-                    external_ref = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: false),
-                    status = table.Column<string>(type: "varchar(30)", maxLength: 30, nullable: false),
-                    created_at = table.Column<DateTimeOffset>(type: "datetime", nullable: false)
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    wallet_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    agent_id = table.Column<Guid>(type: "uuid", nullable: true),
+                    method = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    amount = table.Column<decimal>(type: "numeric(19,4)", precision: 19, scale: 4, nullable: false),
+                    external_ref = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
+                    status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -285,21 +273,20 @@ namespace PayLink.Infrastructure.Data.Migrations
                         principalTable: "wallets",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
-                })
-                .Annotation("MySQL:Charset", "utf8mb4");
+                });
 
             migrationBuilder.CreateTable(
                 name: "biller_callbacks",
                 columns: table => new
                 {
-                    id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    payment_id = table.Column<Guid>(type: "char(36)", nullable: true),
-                    biller_code = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: false),
-                    external_tx_ref = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: false),
-                    idempotency_token = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: false),
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    payment_id = table.Column<Guid>(type: "uuid", nullable: true),
+                    biller_code = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    external_tx_ref = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
+                    idempotency_token = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
                     payload_json = table.Column<string>(type: "text", nullable: false),
-                    status = table.Column<string>(type: "varchar(30)", maxLength: 30, nullable: false),
-                    received_at = table.Column<DateTimeOffset>(type: "datetime", nullable: false)
+                    status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    received_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -310,22 +297,21 @@ namespace PayLink.Infrastructure.Data.Migrations
                         principalTable: "payments",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
-                })
-                .Annotation("MySQL:Charset", "utf8mb4");
+                });
 
             migrationBuilder.CreateTable(
                 name: "ledger_entries",
                 columns: table => new
                 {
-                    id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    wallet_id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    payment_id = table.Column<Guid>(type: "char(36)", nullable: true),
-                    entry_type = table.Column<string>(type: "varchar(30)", maxLength: 30, nullable: false),
-                    balance_bucket = table.Column<string>(type: "varchar(20)", maxLength: 20, nullable: false),
-                    amount = table.Column<decimal>(type: "decimal(19,4)", precision: 19, scale: 4, nullable: false),
-                    reference = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: false),
-                    description = table.Column<string>(type: "varchar(500)", maxLength: 500, nullable: false),
-                    created_at = table.Column<DateTimeOffset>(type: "datetime", nullable: false)
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    wallet_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    payment_id = table.Column<Guid>(type: "uuid", nullable: true),
+                    entry_type = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    balance_bucket = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    amount = table.Column<decimal>(type: "numeric(19,4)", precision: 19, scale: 4, nullable: false),
+                    reference = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
+                    description = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -342,25 +328,24 @@ namespace PayLink.Infrastructure.Data.Migrations
                         principalTable: "wallets",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
-                })
-                .Annotation("MySQL:Charset", "utf8mb4");
+                });
 
             migrationBuilder.CreateTable(
                 name: "notifications",
                 columns: table => new
                 {
-                    id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    payment_id = table.Column<Guid>(type: "char(36)", nullable: true),
-                    user_id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    channel = table.Column<string>(type: "varchar(20)", maxLength: 20, nullable: false),
-                    template_code = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: false),
-                    recipient = table.Column<string>(type: "varchar(200)", maxLength: 200, nullable: false),
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    payment_id = table.Column<Guid>(type: "uuid", nullable: true),
+                    user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    channel = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    template_code = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    recipient = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     body = table.Column<string>(type: "text", nullable: false),
-                    status = table.Column<string>(type: "varchar(30)", maxLength: 30, nullable: false),
-                    retry_count = table.Column<int>(type: "int", nullable: false),
-                    last_error = table.Column<string>(type: "varchar(1000)", maxLength: 1000, nullable: true),
-                    created_at = table.Column<DateTimeOffset>(type: "datetime", nullable: false),
-                    sent_at = table.Column<DateTimeOffset>(type: "datetime", nullable: true)
+                    status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    retry_count = table.Column<int>(type: "integer", nullable: false),
+                    last_error = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    sent_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -377,20 +362,19 @@ namespace PayLink.Infrastructure.Data.Migrations
                         principalTable: "users",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
-                })
-                .Annotation("MySQL:Charset", "utf8mb4");
+                });
 
             migrationBuilder.CreateTable(
                 name: "payment_state_history",
                 columns: table => new
                 {
-                    id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    payment_id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    from_state = table.Column<string>(type: "varchar(30)", maxLength: 30, nullable: true),
-                    to_state = table.Column<string>(type: "varchar(30)", maxLength: 30, nullable: false),
-                    event_name = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: false),
-                    reason = table.Column<string>(type: "varchar(500)", maxLength: 500, nullable: false),
-                    occurred_at = table.Column<DateTimeOffset>(type: "datetime", nullable: false)
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    payment_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    from_state = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: true),
+                    to_state = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    event_name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    reason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                    occurred_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -401,23 +385,22 @@ namespace PayLink.Infrastructure.Data.Migrations
                         principalTable: "payments",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
-                })
-                .Annotation("MySQL:Charset", "utf8mb4");
+                });
 
             migrationBuilder.CreateTable(
                 name: "reconciliation_discrepancies",
                 columns: table => new
                 {
-                    id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    settlement_file_id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    payment_id = table.Column<Guid>(type: "char(36)", nullable: true),
-                    biller_tx_ref = table.Column<string>(type: "varchar(128)", maxLength: 128, nullable: false),
-                    discrepancy_type = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: false),
-                    paylink_state = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: false),
-                    biller_status = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: false),
-                    resolution_status = table.Column<string>(type: "varchar(30)", maxLength: 30, nullable: false),
-                    resolved_by = table.Column<Guid>(type: "char(36)", nullable: true),
-                    created_at = table.Column<DateTimeOffset>(type: "datetime", nullable: false)
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    settlement_file_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    payment_id = table.Column<Guid>(type: "uuid", nullable: true),
+                    biller_tx_ref = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
+                    discrepancy_type = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    paylink_state = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    biller_status = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    resolution_status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    resolved_by = table.Column<Guid>(type: "uuid", nullable: true),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -429,7 +412,7 @@ namespace PayLink.Infrastructure.Data.Migrations
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "FK_reconciliation_discrepancies_settlement_files_settlement_fil~",
+                        name: "FK_reconciliation_discrepancies_settlement_files_settlement_fi~",
                         column: x => x.settlement_file_id,
                         principalTable: "settlement_files",
                         principalColumn: "id",
@@ -440,21 +423,20 @@ namespace PayLink.Infrastructure.Data.Migrations
                         principalTable: "users",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
-                })
-                .Annotation("MySQL:Charset", "utf8mb4");
+                });
 
             migrationBuilder.CreateTable(
                 name: "refund_requests",
                 columns: table => new
                 {
-                    id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    payment_id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    requested_by = table.Column<Guid>(type: "char(36)", nullable: false),
-                    approved_by = table.Column<Guid>(type: "char(36)", nullable: true),
-                    reason = table.Column<string>(type: "varchar(500)", maxLength: 500, nullable: false),
-                    status = table.Column<string>(type: "varchar(30)", maxLength: 30, nullable: false),
-                    created_at = table.Column<DateTimeOffset>(type: "datetime", nullable: false),
-                    decided_at = table.Column<DateTimeOffset>(type: "datetime", nullable: true)
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    payment_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    requested_by = table.Column<Guid>(type: "uuid", nullable: false),
+                    approved_by = table.Column<Guid>(type: "uuid", nullable: true),
+                    reason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                    status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    decided_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -477,20 +459,19 @@ namespace PayLink.Infrastructure.Data.Migrations
                         principalTable: "users",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
-                })
-                .Annotation("MySQL:Charset", "utf8mb4");
+                });
 
             migrationBuilder.CreateTable(
                 name: "wallet_holds",
                 columns: table => new
                 {
-                    id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    wallet_id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    payment_id = table.Column<Guid>(type: "char(36)", nullable: false),
-                    amount = table.Column<decimal>(type: "decimal(19,4)", precision: 19, scale: 4, nullable: false),
-                    status = table.Column<string>(type: "varchar(30)", maxLength: 30, nullable: false),
-                    created_at = table.Column<DateTimeOffset>(type: "datetime", nullable: false),
-                    updated_at = table.Column<DateTimeOffset>(type: "datetime", nullable: false)
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    wallet_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    payment_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    amount = table.Column<decimal>(type: "numeric(19,4)", precision: 19, scale: 4, nullable: false),
+                    status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -507,8 +488,7 @@ namespace PayLink.Infrastructure.Data.Migrations
                         principalTable: "wallets",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
-                })
-                .Annotation("MySQL:Charset", "utf8mb4");
+                });
 
             migrationBuilder.CreateIndex(
                 name: "IX_audit_logs_actor_id",

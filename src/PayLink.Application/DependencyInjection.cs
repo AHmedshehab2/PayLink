@@ -1,0 +1,20 @@
+using Microsoft.Extensions.DependencyInjection;
+using PayLink.Application.Accounts;
+using PayLink.Application.Billers;
+using PayLink.Application.Wallets;
+
+namespace PayLink.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        services.AddScoped<IGetActiveBillersHandler, GetActiveBillersHandler>();
+        services.AddScoped<IRegisterCustomerHandler, RegisterCustomerHandler>();
+        services.AddScoped<IVerifyCustomerHandler, VerifyCustomerHandler>();
+        services.AddScoped<IGetWalletSummaryHandler, GetWalletSummaryHandler>();
+        services.AddScoped<IGetWalletHistoryHandler, GetWalletHistoryHandler>();
+        services.AddScoped<ITopUpWalletHandler, TopUpWalletHandler>();
+        return services;
+    }
+}

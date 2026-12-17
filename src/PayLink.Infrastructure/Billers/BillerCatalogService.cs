@@ -1,12 +1,12 @@
 
 using Microsoft.EntityFrameworkCore;
 using PayLink.Application.Billers;
-using PayLink.Application.Billers.DTOs;
+using PayLink.Domain.Entities;
 using PayLink.Infrastructure.Data;
 
 namespace PayLink.Infrastructure.Billers;
 
-public sealed class BillerCatalogService : IBillerCatalogService
+public sealed class BillerCatalogService : IBillerRepository
 {
     private readonly PayLinkDbContext _dbContext;
 
@@ -15,20 +15,14 @@ public sealed class BillerCatalogService : IBillerCatalogService
         _dbContext = dbContext;
     }
 
-    public async Task<IReadOnlyList<BillerCatalogDto>> GetActiveBillersAsync(
+    public async Task<IReadOnlyList<Biller>> GetActiveAsync(
         CancellationToken cancellationToken = default)
     {
         return await _dbContext.Billers
             .AsNoTracking()
+            .Include(biller => biller.Services.Where(service => service.IsActive))
             .Where(biller => biller.IsActive)
             .OrderBy(biller => biller.Name)
-            .Select(biller => new BillerCatalogDto(
-                biller.Id,
-                biller.Code,
-                biller.Name,
-                biller.Category.ToString(),
-                biller.IsActive
-            ))
             .ToListAsync(cancellationToken);
     }
 }

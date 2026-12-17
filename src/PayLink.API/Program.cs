@@ -2,10 +2,12 @@
 using PayLink.Infrastructure;
 using PayLink.Infrastructure.Data;
 using PayLink.Application.Billers;
+using PayLink.Application;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Register Infrastructure services
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 // Register OpenAPI
@@ -27,11 +29,11 @@ app.MapGet("/health", () =>
 
 // Biller catalog API
 app.MapGet("/api/billers", async (
-    IBillerCatalogService billerCatalogService,
+    IGetActiveBillersHandler handler,
     CancellationToken cancellationToken) =>
 {
-    var billers = await billerCatalogService.GetActiveBillersAsync(
-        cancellationToken);
+    var billers = await handler.HandleAsync(
+        new GetActiveBillersQuery(), cancellationToken);
 
     return Results.Ok(billers);
 });
