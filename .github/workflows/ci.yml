@@ -2,7 +2,6 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
     branches: [main]
 
@@ -10,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  build-test:
+  build-test-images:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -27,8 +26,46 @@ jobs:
       - name: Check formatting
         run: dotnet format PayLink.slnx --verify-no-changes --no-restore
 
-      - name: Run tests
-        run: dotnet test PayLink.slnx --configuration Release --no-restore
+      - name: Run tests and collect Domain coverage
+        run: dotnet test PayLink.slnx --configuration Release --no-restore --settings PayLink.Tests/coverage.runsettings --collect:"XPlat Code Coverage"
 
-      - name: Build
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: domain-coverage
+          path: PayLink.Tests/**/coverage.cobertura.xml
+          if-no-files-found: warn
+
+      - name: Build solution
         run: dotnet build PayLink.slnx --configuration Release --no-restore
+
+      - name: Build Compose images
+        run: docker compose build
+
+  deploy-local-main:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build-test-images
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Deploy stack on runner
+        run: docker compose up --build -d
+
+      - name: Check API health; roll back on failure
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://localhost:8080/health/database; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs
+          docker compose down
+          exit 1
+
+      - name: Stop ephemeral deployment
+        if: always()
+        run: docker compose down

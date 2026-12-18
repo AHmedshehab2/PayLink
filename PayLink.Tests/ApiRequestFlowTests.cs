@@ -13,6 +13,7 @@ using PayLink.Application.Accounts.DTOs;
 using PayLink.Application.Billers;
 using PayLink.Application.Billers.DTOs;
 using PayLink.Application.Payments;
+using PayLink.Application.Refunds.DTOs;
 using PayLink.Application.Wallets.DTOs;
 using PayLink.Domain.Entities;
 using PayLink.Domain.Enums;
@@ -227,7 +228,7 @@ public sealed class ApiRequestFlowTests : IAsyncLifetime
             $"/api/billers/services/{_factory.ElectroServiceId}/inquiry",
             new BillInquiryRequest("MTR-1001", 100m));
         Assert.Equal(HttpStatusCode.OK, inquiryResp.StatusCode);
-        var inquiry = await inquiryResp.Content.ReadFromJsonAsync<BillInquiryDto>();
+        var inquiry = await inquiryResp.Content.ReadFromJsonAsync<PayLink.Application.Billers.BillInquiryDto>();
         Assert.NotNull(inquiry);
         Assert.Equal(2.50m, inquiry!.ServiceFee);
         Assert.Equal(102.50m, inquiry.TotalAmount);

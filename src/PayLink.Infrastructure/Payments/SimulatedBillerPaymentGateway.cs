@@ -94,10 +94,30 @@ public sealed class SimulatedBillerPaymentGateway : IBillerPaymentGateway
 
             if (!response.IsSuccessStatusCode)
             {
+                string? failureReason = null;
+                try
+                {
+                    using var errorDocument = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
+                    var errorRoot = errorDocument.RootElement;
+                    var errorCode = errorRoot.TryGetProperty("error_code", out var codeProperty)
+                        ? codeProperty.GetString()
+                        : null;
+                    var errorMessage = errorRoot.TryGetProperty("message", out var messageProperty)
+                        ? messageProperty.GetString()
+                        : null;
+                    failureReason = string.Join(": ", new[] { errorCode, errorMessage }
+                        .Where(value => !string.IsNullOrWhiteSpace(value)));
+                }
+                catch (JsonException)
+                {
+                    // Keep the status-code fallback for non-JSON biller errors.
+                }
                 return new BillerPaymentResult(
                     BillerPaymentOutcome.Failed,
                     null,
-                    $"Biller rejected payment ({(int)response.StatusCode}).");
+                    string.IsNullOrWhiteSpace(failureReason)
+                        ? $"Biller rejected payment ({(int)response.StatusCode})."
+                        : $"Biller rejected payment: {failureReason}");
             }
 
             using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);

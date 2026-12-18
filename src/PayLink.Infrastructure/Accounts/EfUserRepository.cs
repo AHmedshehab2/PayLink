@@ -61,4 +61,15 @@ public sealed class EfUserRepository : IUserRepository
     {
         await _db.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task SaveAsync(
+        User user,
+        AuditLog auditLog,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(auditLog);
+        _db.AuditLogs.Add(auditLog);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
 }

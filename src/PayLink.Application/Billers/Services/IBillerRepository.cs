@@ -7,6 +7,10 @@ public interface IBillerRepository
 {
     Task<IReadOnlyList<Biller>> GetActiveAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Returns an active service with its active biller, or null when unavailable.</summary>
+    Task<BillerService?> GetActiveServiceAsync(
+        Guid serviceId,
+        CancellationToken cancellationToken = default);
     Task<Biller?> GetByIdWithServicesAsync(Guid billerId, CancellationToken cancellationToken = default);
 
     Task<BillerService?> GetServiceByIdAsync(Guid billerServiceId, CancellationToken cancellationToken = default);

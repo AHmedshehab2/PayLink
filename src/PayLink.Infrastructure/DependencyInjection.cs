@@ -9,6 +9,7 @@ using PayLink.Application.Fees;
 using PayLink.Application.Notifications;
 using PayLink.Application.Payments;
 using PayLink.Application.Reconciliation;
+using PayLink.Application.Refunds;
 using PayLink.Application.SystemConfigs;
 using PayLink.Application.Wallets;
 using PayLink.Infrastructure.Accounts;
@@ -57,20 +58,36 @@ public static class DependencyInjection
 
         // Billers, Fees, Configs
         services.AddScoped<IBillerRepository, BillerCatalogService>();
+        services.AddSingleton(_ => new HttpClient { Timeout = TimeSpan.FromSeconds(10) });
+        services.AddScoped<IBillerInquiryProvider, HttpBillerInquiryProvider>();
         services.AddScoped<IFeeCalculationService, FeeCalculationService>();
         services.AddScoped<IPaymentLimitService, PaymentLimitService>();
+        services.AddSingleton<TimeProvider>(TimeProvider.System);
+        services.AddScoped<IPaymentRiskChecker, PaymentRiskChecker>();
         services.AddScoped<ISystemConfigService, SystemConfigService>();
 
         // Payment execution, queries, refunds
         services.AddScoped<IPaymentExecutionRepository, EfPaymentExecutionRepository>();
         services.AddScoped<IPaymentReadRepository, EfPaymentReadRepository>();
         services.AddScoped<IRefundRequestRepository, EfRefundRequestRepository>();
+        services.AddScoped<IRefundRepository>(
+            sp => sp.GetRequiredService<EfRefundRequestRepository>());
         services.AddScoped<IBillerPaymentGateway, SimulatedBillerPaymentGateway>();
 
-        // Audit, Notifications, Reconciliation
-        services.AddScoped<IAuditLogRepository, EfAuditLogRepository>();
-        services.AddScoped<INotificationRepository, EfNotificationRepository>();
-        services.AddScoped<IReconciliationRepository, EfReconciliationRepository>();
+        services.AddScoped<EfNotificationRepository>();
+        services.AddScoped<INotificationRepository>(
+            sp => sp.GetRequiredService<EfNotificationRepository>());
+        services.AddScoped<INotificationSender>(provider => new HttpNotificationSender(
+            provider.GetRequiredService<IConfiguration>()));
+        services.AddScoped<EfAuditLogRepository>();
+        services.AddScoped<IAuditLogRepository>(
+            sp => sp.GetRequiredService<EfAuditLogRepository>());
+        services.AddScoped<PayLink.Application.Auditing.IAuditLogRepository>(
+            sp => sp.GetRequiredService<EfAuditLogRepository>());
+        services.AddScoped<EfReconciliationRepository>();
+        services.AddScoped<IReconciliationRepository>(
+            sp => sp.GetRequiredService<EfReconciliationRepository>());
+        services.AddSingleton<SettlementCsvParser>();
 
         return services;
     }

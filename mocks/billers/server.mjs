@@ -19,6 +19,24 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === "POST" && req.url === "/inquire") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    let payload = {};
+    try { payload = JSON.parse(body || "{}"); } catch { /* handled as an invalid request below */ }
+    const inputs = payload.customerInputs || {};
+    const account = String(inputs.meterNumber ?? inputs.accountNumber ?? inputs.phoneNumber ?? "");
+    if (!account || account.toUpperCase().endsWith("FAIL")) {
+      res.writeHead(400, { "content-type": "application/json" });
+      res.end(JSON.stringify({ status: "failed", message: "Account could not be inquired", biller }));
+      return;
+    }
+    // Stable deterministic amount for repeatable local demos and integration tests.
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ status: "ok", billAmount: 100, biller }));
+    return;
+  }
+
   if (req.method === "POST" && req.url === "/pay") {
     let body = "";
     for await (const chunk of req) body += chunk;
@@ -64,7 +82,7 @@ const server = http.createServer(async (req, res) => {
 
     if (account.toUpperCase().endsWith("FAIL")) {
       res.writeHead(400, { "content-type": "application/json" });
-      res.end(JSON.stringify({ status: "failed", message: "Account rejected by biller", biller }));
+      res.end(JSON.stringify({ status: "failed", error_code: "ACCOUNT_REJECTED", message: "Account rejected by biller", biller }));
       return;
     }
     if (account.toUpperCase().endsWith("TIMEOUT")) {

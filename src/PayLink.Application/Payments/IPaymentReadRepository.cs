@@ -21,6 +21,22 @@ public sealed record DailyTotalsReportDto(
 
 public interface IPaymentReadRepository
 {
+    Task<IReadOnlyList<Payment>> GetForCustomerAsync(
+        Guid customerId,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
+    Task<Payment?> GetByReferenceForCustomerAsync(
+        Guid customerId,
+        string reference,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<LedgerEntry>> GetLedgerActionsForPaymentAsync(
+        Guid customerId,
+        Guid paymentId,
+        CancellationToken cancellationToken = default);
+
     Task<Payment?> GetByReferenceWithHistoryAsync(
         string reference,
         CancellationToken cancellationToken = default);

@@ -5,7 +5,9 @@ using PayLink.Infrastructure.Data;
 
 namespace PayLink.Infrastructure.Audit;
 
-public sealed class EfAuditLogRepository : IAuditLogRepository
+public sealed class EfAuditLogRepository :
+    IAuditLogRepository,
+    PayLink.Application.Auditing.IAuditLogRepository
 {
     private readonly PayLinkDbContext _db;
 

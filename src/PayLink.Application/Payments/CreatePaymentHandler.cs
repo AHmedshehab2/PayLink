@@ -7,15 +7,18 @@ public sealed class CreatePaymentHandler
     private readonly IPaymentExecutionRepository _repository;
     private readonly IFeeCalculationService _feeService;
     private readonly IPaymentLimitService _limitService;
+    private readonly IPaymentRiskChecker _riskChecker;
 
     public CreatePaymentHandler(
         IPaymentExecutionRepository repository,
         IFeeCalculationService feeService,
-        IPaymentLimitService limitService)
+        IPaymentLimitService limitService,
+        IPaymentRiskChecker riskChecker)
     {
         _repository = repository;
         _feeService = feeService;
         _limitService = limitService;
+        _riskChecker = riskChecker;
     }
 
     public async Task<CreatePaymentResult> HandleAsync(
@@ -42,6 +45,11 @@ public sealed class CreatePaymentHandler
 
         var userId = await _repository.GetCustomerUserIdAsync(
             command.CustomerWalletId, cancellationToken);
+
+        var riskRejection = await _riskChecker.GetRejectionReasonAsync(
+            userId, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(riskRejection))
+            throw new PayLink.Domain.Exceptions.DomainException(riskRejection);
 
         await _limitService.EnsureDailyLimitAsync(
             userId,

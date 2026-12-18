@@ -2,7 +2,9 @@
 
 **Deadline:** 18 December 2026
 **Team:** Ahmed, Sherif, Abo Bakr, Fares
-**Last updated:** 14 December 2026
+**Last updated:** 18 December 2026
+
+> This checklist began as a Phase 2 planning snapshot and contains historical tasks that no longer reflect the repository. Use [`phase-2-grading-map.md`](phase-2-grading-map.md) for the current evidence-based status; keep this file as the original team task allocation unless the team reviews and reconciles every row.
 
 Use `[x]` only when the work is implemented and checked. Use `[~]` for work in progress. Add a short note and date when changing a task's status. This checklist tracks implementation; it does not replace commit history, test output, or submission evidence.
 
@@ -63,7 +65,7 @@ Use `[x]` only when the work is implemented and checked. Use `[~]` for work in p
 - [ ] **4.8 Eight-minute demo: successful bill payment, failed payment/refund, pipeline deployment** — All; Fares coordinates
 - [ ] **4.9 Final clean-start review, `final` tag, and PDF submission** — Ahmed
 
-## 5. Current next actions
+## 5. Historical next actions (14 December snapshot)
 
 1. Ahmed: add payment and wallet domain-rule tests, connect the payment API to wallet/biller orchestration, and preserve red/green/refactor commits as TDD evidence.
 2. Abo Bakr: implement database persistence and migrations, then connect the wallet model.

@@ -103,4 +103,32 @@ public sealed class UserRepository : IUserRepository
 
         await _context.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task SaveAsync(
+        User user,
+        AuditLog auditLog,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(auditLog);
+
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            var entry = _context.Entry(user);
+            if (entry.State == EntityState.Detached)
+                _context.Users.Update(user);
+
+            _context.AuditLogs.Add(auditLog);
+            await _context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
 }

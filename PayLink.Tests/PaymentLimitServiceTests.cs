@@ -169,7 +169,7 @@ public class PaymentLimitServiceTests
     }
 
     [Fact]
-    public async Task EnsureDailyLimitAsync_FiveRecentPayments_BlocksUserForTenMinutes()
+    public async Task PaymentRiskChecker_FiveRecentPayments_BlocksUserForTenMinutes()
     {
         var (context, user, wallet) = await CreateDatabaseAsync();
 
@@ -181,11 +181,10 @@ public class PaymentLimitServiceTests
 
             await context.SaveChangesAsync();
 
-            var service = new PaymentLimitService(context);
+            var checker = new PaymentRiskChecker(context, TimeProvider.System);
+            var rejection = await checker.GetRejectionReasonAsync(user.Id);
 
-            await Assert.ThrowsAsync<DomainException>(
-                () => service.EnsureDailyLimitAsync(user.Id, 100m));
-
+            Assert.Contains("10 minutes", rejection);
             Assert.Equal(UserStatus.Blocked, user.Status);
             Assert.NotNull(user.BlockedUntil);
 

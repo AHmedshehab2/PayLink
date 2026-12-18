@@ -116,7 +116,6 @@ public class Wallet : BaseEntity
             amount,
             reference: externalRef,
             description: $"Wallet top-up ({method})."));
-
         IncrementVersion();
 
         return topUp;
@@ -159,7 +158,6 @@ public class Wallet : BaseEntity
             Enums.BalanceBucket.Held,
             amount, reference,
             "Hold funds for payment (held)."));
-
         IncrementVersion();
 
         return hold;
@@ -183,7 +181,6 @@ public class Wallet : BaseEntity
             Enums.BalanceBucket.Available,
             hold.Amount, reference,
             "Return funds to available."));
-
         IncrementVersion();
     }
 
@@ -198,7 +195,6 @@ public class Wallet : BaseEntity
             Enums.BalanceBucket.Held,
             hold.Amount, reference,
             "Capture held funds for completed payment."));
-
         IncrementVersion();
     }
 
@@ -240,7 +236,6 @@ public class Wallet : BaseEntity
             amount,
             reference,
             description));
-
         IncrementVersion();
     }
 
@@ -263,7 +258,6 @@ public class Wallet : BaseEntity
             amount,
             reference,
             description));
-
         IncrementVersion();
     }
 

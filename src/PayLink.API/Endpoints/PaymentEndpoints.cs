@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using PayLink.API.Authentication;
 using PayLink.Application.Common.Exceptions;
 using PayLink.Application.Payments;
+using PayLink.Application.Refunds;
 using PayLink.Domain.Enums;
 
 namespace PayLink.API.Endpoints;
@@ -100,7 +101,7 @@ public static class PaymentEndpoints
             CancellationToken cancellationToken) =>
         {
             var refundRequest = await handler.HandleAsync(
-                new RequestRefundCommand(paymentId, user.GetRequiredUserId(), request.Reason),
+                new RequestRefundCommand(user.GetRequiredUserId(), paymentId.ToString(), request.Reason),
                 cancellationToken);
             return Results.Created($"/api/refund-requests/{refundRequest.Id}", refundRequest);
         })
@@ -117,7 +118,7 @@ public static class PaymentEndpoints
             CancellationToken cancellationToken) =>
         {
             var result = await handler.HandleAsync(
-                new DecideRefundCommand(refundRequestId, user.GetRequiredUserId(), true),
+                new DecideRefundCommand(user.GetRequiredUserId(), refundRequestId, true, "Approved after review"),
                 cancellationToken);
             return Results.Ok(result);
         })
@@ -132,7 +133,7 @@ public static class PaymentEndpoints
             CancellationToken cancellationToken) =>
         {
             var result = await handler.HandleAsync(
-                new DecideRefundCommand(refundRequestId, user.GetRequiredUserId(), false),
+                new DecideRefundCommand(user.GetRequiredUserId(), refundRequestId, false, "Rejected after review"),
                 cancellationToken);
             return Results.Ok(result);
         })

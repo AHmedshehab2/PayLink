@@ -344,14 +344,14 @@ The brief leaves some implementation details open. The following are proposed de
 
 ## 10. Traceability to design artifacts
 
-The editable diagrams are planned under `docs/design/`:
+The editable Mermaid source diagrams under `docs/design/` are:
 
-- `use-cases.puml` — actors and main use cases.
-- `domain-class.puml` — domain classes and relationships.
-- `pay-bill-sequence.puml` — bill inquiry and payment flow.
-- `failed-payment-refund-sequence.puml` — failure and hold-release flow.
-- `payment-state.puml` — allowed payment states and transitions.
-- `database-er.puml` — relational tables and relationships.
+- `Use Case Diagram – PayLink System.mmd` — actors and main use cases.
+- `Class Diagram – PayLink System.mmd` — domain classes and relationships.
+- `sequence-pay-bill.mmd` — bill inquiry and payment flow.
+- `sequence-refund-payment.mmd` — failure and hold-release flow.
+- `payment-state.mmd` — allowed payment states and transitions.
+- `er-database.mmd` — relational tables and relationships.
 
 These source files must be reviewed and corrected by the team; generated diagrams alone are not the final design.
 
