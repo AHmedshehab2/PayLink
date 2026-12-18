@@ -77,4 +77,42 @@ public sealed class EfWalletRepository : IWalletReadRepository, IWalletTopUpRepo
 
         await _db.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task SaveAsync(
+        Wallet wallet,
+        AuditLog auditLog,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(wallet);
+        ArgumentNullException.ThrowIfNull(auditLog);
+
+        await using var transaction =
+            await _db.Database.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            _db.ChangeTracker.DetectChanges();
+
+            foreach (var entry in _db.ChangeTracker.Entries<WalletTopUp>())
+            {
+                if (entry.State == EntityState.Modified)
+                    entry.State = EntityState.Added;
+            }
+
+            foreach (var entry in _db.ChangeTracker.Entries<LedgerEntry>())
+            {
+                if (entry.State == EntityState.Modified)
+                    entry.State = EntityState.Added;
+            }
+
+            _db.AuditLogs.Add(auditLog);
+            await _db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
 }

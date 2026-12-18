@@ -124,8 +124,8 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
             payment.MarkFundsHeld();
             payment.MarkSentToBiller();
 
-            var actorId = command.AgentId ?? customerWallet.UserId;
-            var actorType = command.AgentId.HasValue ? AuditActorType.Agent : AuditActorType.Customer;
+            var auditActorId = command.AgentId ?? customerWallet.UserId;
+            var auditActorType = command.AgentId.HasValue ? AuditActorType.Agent : AuditActorType.Customer;
             var details = JsonSerializer.Serialize(new
             {
                 paymentReference = reference,
@@ -135,10 +135,10 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
                 idempotencyKey = command.IdempotencyKey
             });
             _db.AuditLogs.Add(new AuditLog(
-                Guid.NewGuid(), actorId, actorType, "PaymentInitiated",
+                Guid.NewGuid(), auditActorId, auditActorType, "PaymentInitiated",
                 nameof(Payment), payment.Id.ToString(), "Customer initiated a bill payment.", details));
             _db.AuditLogs.Add(new AuditLog(
-                Guid.NewGuid(), actorId, actorType, "WalletHoldPlaced",
+                Guid.NewGuid(), auditActorId, auditActorType, "WalletHoldPlaced",
                 nameof(Wallet), customerWallet.Id.ToString(), "Funds were held before submitting the payment to the biller.", details));
 
             _db.Payments.Add(payment);

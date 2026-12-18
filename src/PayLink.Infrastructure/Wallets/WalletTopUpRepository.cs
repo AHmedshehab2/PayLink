@@ -62,4 +62,34 @@ public sealed class WalletTopUpRepository : IWalletTopUpRepository
             throw;
         }
     }
+
+    public async Task SaveAsync(
+        Wallet wallet,
+        AuditLog auditLog,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(wallet);
+        ArgumentNullException.ThrowIfNull(auditLog);
+
+        if (_context.Entry(wallet).State == EntityState.Detached)
+        {
+            throw new InvalidOperationException(
+                "The wallet must be loaded through this repository before it can be saved.");
+        }
+
+        await using var transaction =
+            await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            _context.AuditLogs.Add(auditLog);
+            await _context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
 }

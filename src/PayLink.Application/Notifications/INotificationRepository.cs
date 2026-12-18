@@ -18,6 +18,16 @@ public sealed record NotificationDto(
 
 public interface INotificationRepository
 {
+    Task<IReadOnlyList<Guid>> GetDispatchableNotificationIdsAsync(
+        int batchSize,
+        CancellationToken cancellationToken = default);
+
+    Task<Notification?> GetForDispatchAsync(
+        Guid notificationId,
+        CancellationToken cancellationToken = default);
+
+    Task SaveAsync(Notification notification, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<Notification>> GetByUserIdAsync(
         Guid userId,
         int skip,

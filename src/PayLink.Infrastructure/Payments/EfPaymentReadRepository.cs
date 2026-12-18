@@ -15,6 +15,56 @@ public sealed class EfPaymentReadRepository : IPaymentReadRepository
         _db = db;
     }
 
+    public async Task<IReadOnlyList<Payment>> GetForCustomerAsync(
+        Guid customerId,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        return await _db.Payments
+            .AsNoTracking()
+            .Include(payment => payment.BillerService)
+            .Include(payment => payment.StateHistory)
+            .Where(payment => payment.CustomerWallet != null &&
+                payment.CustomerWallet.UserId == customerId)
+            .OrderByDescending(payment => payment.CreatedAt)
+            .ThenByDescending(payment => payment.Id)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<Payment?> GetByReferenceForCustomerAsync(
+        Guid customerId,
+        string reference,
+        CancellationToken cancellationToken = default)
+    {
+        return await _db.Payments
+            .AsNoTracking()
+            .Include(payment => payment.BillerService)
+            .Include(payment => payment.StateHistory)
+            .FirstOrDefaultAsync(payment =>
+                payment.CustomerWallet != null &&
+                payment.CustomerWallet.UserId == customerId &&
+                payment.Reference == reference,
+                cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<LedgerEntry>> GetLedgerActionsForPaymentAsync(
+        Guid customerId,
+        Guid paymentId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _db.LedgerEntries
+            .AsNoTracking()
+            .Where(entry =>
+                entry.PaymentId == paymentId &&
+                entry.Wallet != null &&
+                entry.Wallet.UserId == customerId)
+            .OrderBy(entry => entry.CreatedAt)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<Payment?> GetByReferenceWithHistoryAsync(
         string reference,
         CancellationToken cancellationToken = default)

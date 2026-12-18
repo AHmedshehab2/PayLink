@@ -222,11 +222,23 @@ public sealed class Phase3WorkflowTests
             SavedAuditLog = auditLog;
             return Task.CompletedTask;
         }
+        public Task<User?> GetByEmailAsync(string normalizedEmail, CancellationToken cancellationToken = default) =>
+            Task.FromResult(Users.Values.FirstOrDefault(user =>
+                user.Email.Equals(normalizedEmail, StringComparison.OrdinalIgnoreCase)));
+        public Task<Guid?> GetWalletIdByUserIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<Guid?>(null);
+        public Task SaveAsync(User user, CancellationToken cancellationToken = default)
+        {
+            Users[user.Id] = user;
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class PasswordHasherFake : IPasswordHasher
     {
         public string HashPassword(string password) => $"hashed:{password}";
+        public bool VerifyPassword(string password, string passwordHash) =>
+            passwordHash == $"hashed:{password}";
     }
 
     private sealed class WalletReadRepositoryFake(Wallet wallet) : IWalletReadRepository
@@ -267,6 +279,18 @@ public sealed class Phase3WorkflowTests
             Task.FromResult<IReadOnlyList<Biller>>([service.Biller!]);
         public Task<BillerService?> GetActiveServiceAsync(Guid serviceId, CancellationToken cancellationToken = default) =>
             Task.FromResult<BillerService?>(serviceId == service.Id ? service : null);
+        public Task<Biller?> GetByIdWithServicesAsync(Guid billerId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<Biller?>(service.Biller?.Id == billerId ? service.Biller : null);
+        public Task<BillerService?> GetServiceByIdAsync(Guid billerServiceId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<BillerService?>(service.Id == billerServiceId ? service : null);
+        public Task<bool> ExistsByCodeAsync(string code, CancellationToken cancellationToken = default) =>
+            Task.FromResult(service.Biller?.Code == code);
+        public Task AddAsync(Biller biller, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+        public Task AddServiceAsync(BillerService billerService, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+        public Task SaveAsync(CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
     }
 
     private sealed class BillerInquiryProviderFake(BillerInquiryProviderResult result) : IBillerInquiryProvider
@@ -279,7 +303,7 @@ public sealed class Phase3WorkflowTests
     private sealed class InquiryHandlerFake : IInquireBillHandler
     {
         public int Calls { get; private set; }
-        public Task<BillInquiryDto> HandleAsync(InquireBillQuery query, CancellationToken cancellationToken = default)
+        public Task<PayLink.Application.Billers.DTOs.BillInquiryDto> HandleAsync(InquireBillQuery query, CancellationToken cancellationToken = default)
         {
             Calls++;
             throw new InvalidOperationException("An idempotent retry must not repeat bill inquiry.");
@@ -318,6 +342,14 @@ public sealed class Phase3WorkflowTests
             Task.FromResult<Payment?>(null);
         public Task<IReadOnlyList<LedgerEntry>> GetLedgerActionsForPaymentAsync(Guid customerId, Guid paymentId, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<LedgerEntry>>([]);
+        public Task<Payment?> GetByReferenceWithHistoryAsync(string reference, CancellationToken cancellationToken = default) =>
+            Task.FromResult<Payment?>(null);
+        public Task<Payment?> GetByIdWithWalletAsync(Guid paymentId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<Payment?>(null);
+        public Task<IReadOnlyList<Payment>> GetByCustomerUserIdAsync(Guid customerUserId, int skip, int take, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Payment>>([]);
+        public Task<DailyTotalsReportDto> GetDailyTotalsAsync(DateOnly date, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new DailyTotalsReportDto(date, 0, 0m, 0m, []));
     }
 
     private sealed class RefundRepositoryFake(Payment payment, RefundDecisionContext? decisionContext = null) : IRefundRepository

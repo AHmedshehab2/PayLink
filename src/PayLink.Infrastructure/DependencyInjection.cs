@@ -9,6 +9,7 @@ using PayLink.Application.Fees;
 using PayLink.Application.Notifications;
 using PayLink.Application.Payments;
 using PayLink.Application.Reconciliation;
+using PayLink.Application.Refunds;
 using PayLink.Application.SystemConfigs;
 using PayLink.Application.Wallets;
 using PayLink.Infrastructure.Accounts;
@@ -67,12 +68,12 @@ public static class DependencyInjection
         services.AddScoped<IPaymentExecutionRepository, EfPaymentExecutionRepository>();
         services.AddScoped<IPaymentReadRepository, EfPaymentReadRepository>();
         services.AddScoped<IRefundRequestRepository, EfRefundRequestRepository>();
+        services.AddScoped<IRefundRepository>(
+            sp => sp.GetRequiredService<EfRefundRequestRepository>());
         services.AddScoped<IBillerPaymentGateway, SimulatedBillerPaymentGateway>();
 
         services.AddScoped<EfNotificationRepository>();
         services.AddScoped<INotificationRepository>(
-            sp => sp.GetRequiredService<EfNotificationRepository>());
-        services.AddScoped<PayLink.Application.Notifications.Services.INotificationRepository>(
             sp => sp.GetRequiredService<EfNotificationRepository>());
         services.AddScoped<INotificationSender>(provider => new HttpNotificationSender(
             provider.GetRequiredService<IConfiguration>()));
@@ -83,8 +84,6 @@ public static class DependencyInjection
             sp => sp.GetRequiredService<EfAuditLogRepository>());
         services.AddScoped<EfReconciliationRepository>();
         services.AddScoped<IReconciliationRepository>(
-            sp => sp.GetRequiredService<EfReconciliationRepository>());
-        services.AddScoped<PayLink.Application.Reconciliation.Services.IReconciliationRepository>(
             sp => sp.GetRequiredService<EfReconciliationRepository>());
         services.AddSingleton<SettlementCsvParser>();
 

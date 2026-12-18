@@ -13,7 +13,7 @@ public sealed class WalletHoldConfiguration : IEntityTypeConfiguration<WalletHol
 
         builder.Property(x => x.Id)
     .HasColumnName("id")
-    .ValueGeneratedNever();;
+    .ValueGeneratedNever(); ;
         builder.Property(x => x.WalletId).HasColumnName("wallet_id").IsRequired();
         builder.Property(x => x.PaymentId).HasColumnName("payment_id").IsRequired();
         builder.Property(x => x.Amount).HasColumnName("amount").HasPrecision(19, 4).IsRequired();

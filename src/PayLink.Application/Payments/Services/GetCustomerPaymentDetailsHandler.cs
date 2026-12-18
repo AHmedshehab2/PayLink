@@ -12,7 +12,7 @@ public sealed class GetCustomerPaymentDetailsHandler : IGetCustomerPaymentDetail
         _paymentRepository = paymentRepository;
     }
 
-    public async Task<PaymentDetailsDto> HandleAsync(
+    public async Task<DTOs.PaymentDetailsDto> HandleAsync(
         GetCustomerPaymentDetailsQuery query,
         CancellationToken cancellationToken = default)
     {
@@ -30,7 +30,7 @@ public sealed class GetCustomerPaymentDetailsHandler : IGetCustomerPaymentDetail
         var ledgerEntries = await _paymentRepository.GetLedgerActionsForPaymentAsync(
             query.CustomerId, payment.Id, cancellationToken);
 
-        return new PaymentDetailsDto(
+        return new DTOs.PaymentDetailsDto(
             payment.Id,
             payment.Reference,
             payment.BillerServiceId,

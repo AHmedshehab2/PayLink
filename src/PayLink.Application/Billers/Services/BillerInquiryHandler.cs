@@ -19,7 +19,7 @@ public sealed class BillerInquiryHandler : IInquireBillHandler
         _inquiryProvider = inquiryProvider;
     }
 
-    public async Task<BillInquiryDto> HandleAsync(
+    public async Task<DTOs.BillInquiryDto> HandleAsync(
         InquireBillQuery query,
         CancellationToken cancellationToken = default)
     {
@@ -65,7 +65,7 @@ public sealed class BillerInquiryHandler : IInquireBillHandler
                 $"The biller returned an amount that is invalid for this service: {exception.Message}");
         }
 
-        return new BillInquiryDto(
+        return new DTOs.BillInquiryDto(
             service.Id,
             service.Biller.Name,
             service.Name,

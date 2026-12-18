@@ -66,7 +66,7 @@ public class BillerServiceTests
         Assert.Equal(10m, fee);
     }
 
-   [Fact]
+    [Fact]
     public void Constructor_NegativeFeeValue_ThrowsException()
     {
         Assert.Throws<DomainValidationException>(() =>
@@ -104,7 +104,7 @@ public class BillerServiceTests
             service.CalculateFee(5m)
         );
     }
-        [Fact]
+    [Fact]
     public void Constructor_TieredFeeWithoutThreshold_ThrowsException()
     {
         Assert.Throws<DomainValidationException>(() =>

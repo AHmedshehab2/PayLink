@@ -6,9 +6,7 @@ using PayLink.Infrastructure.Data;
 
 namespace PayLink.Infrastructure.Reconciliation;
 
-public sealed class EfReconciliationRepository :
-    IReconciliationRepository,
-    PayLink.Application.Reconciliation.Services.IReconciliationRepository
+public sealed class EfReconciliationRepository : IReconciliationRepository
 {
     private readonly PayLinkDbContext _db;
 

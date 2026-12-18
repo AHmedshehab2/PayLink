@@ -130,6 +130,9 @@ public sealed class SupportingApplicationWorkflowTests
             SavedNotification = item;
             return Task.CompletedTask;
         }
+        public Task<IReadOnlyList<Notification>> GetByUserIdAsync(
+            Guid userId, int skip, int take, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Notification>>([]);
     }
 
     private sealed class NotificationSenderFake(Exception? failure = null) : INotificationSender
@@ -169,5 +172,9 @@ public sealed class SupportingApplicationWorkflowTests
         public Task<IReadOnlyList<BillerDailyPaymentTotals>> GetDailyTotalsAsync(
             DateOnly date, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<BillerDailyPaymentTotals>>([]);
+        public Task<IReadOnlyList<ReconciliationDiscrepancy>> GetDiscrepanciesAsync(
+            DiscrepancyResolutionStatus? status = null,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<ReconciliationDiscrepancy>>([]);
     }
 }

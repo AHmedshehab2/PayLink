@@ -6,9 +6,7 @@ using PayLink.Infrastructure.Data;
 
 namespace PayLink.Infrastructure.Notifications;
 
-public sealed class EfNotificationRepository :
-    INotificationRepository,
-    PayLink.Application.Notifications.Services.INotificationRepository
+public sealed class EfNotificationRepository : INotificationRepository
 {
     private readonly PayLinkDbContext _db;
 
