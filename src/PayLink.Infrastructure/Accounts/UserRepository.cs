@@ -69,6 +69,27 @@ public sealed class UserRepository : IUserRepository
                 cancellationToken);
     }
 
+    public async Task<User?> GetByEmailAsync(
+        string normalizedEmail,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.Users
+            .FirstOrDefaultAsync(
+                user => user.Email.ToLower() == normalizedEmail.ToLower(),
+                cancellationToken);
+    }
+
+    public async Task<Guid?> GetWalletIdByUserIdAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.Wallets
+            .AsNoTracking()
+            .Where(wallet => wallet.UserId == userId)
+            .Select(wallet => (Guid?)wallet.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task SaveAsync(
         User user,
         CancellationToken cancellationToken = default)

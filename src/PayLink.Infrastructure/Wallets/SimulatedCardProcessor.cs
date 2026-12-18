@@ -3,8 +3,8 @@ using PayLink.Application.Wallets;
 namespace PayLink.Infrastructure.Wallets;
 
 /// <summary>
-/// Development/test card processor. It approves positive charges and generates
-/// a synthetic reference; it must be replaced by a real provider integration.
+/// Development/test card processor. It approves positive charges
+/// and generates a synthetic reference.
 /// </summary>
 public sealed class SimulatedCardProcessor : ISimulatedCardProcessor
 {
@@ -16,12 +16,18 @@ public sealed class SimulatedCardProcessor : ISimulatedCardProcessor
         cancellationToken.ThrowIfCancellationRequested();
 
         if (customerId == Guid.Empty)
-            throw new ArgumentException("Customer ID is required.", nameof(customerId));
+            throw new ArgumentException(
+                "Customer ID is required.",
+                nameof(customerId));
 
         if (amount <= 0)
-            throw new ArgumentOutOfRangeException(nameof(amount), "Charge amount must be positive.");
+            throw new ArgumentOutOfRangeException(
+                nameof(amount),
+                "Charge amount must be positive.");
 
-        var reference = $"CARD-SIM-{Guid.NewGuid():N}";
-        return Task.FromResult(new SimulatedCardChargeResult(true, reference));
+        var externalRef = $"CARD-SIM-{Guid.NewGuid():N}";
+
+        return Task.FromResult(
+            new SimulatedCardChargeResult(true, externalRef));
     }
 }
