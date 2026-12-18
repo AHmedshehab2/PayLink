@@ -2,6 +2,8 @@ using PayLink.Application.Common.Exceptions;
 using PayLink.Application.Accounts;
 using PayLink.Application.Wallets.DTOs;
 using PayLink.Domain.Enums;
+using PayLink.Domain.Entities;
+using System.Text.Json;
 
 namespace PayLink.Application.Wallets;
 
@@ -70,7 +72,19 @@ public sealed class TopUpWalletHandler : ITopUpWalletHandler
             ?? throw new ApplicationNotFoundException("Wallet was not found for this customer.");
 
         var topUp = wallet.TopUp(command.Amount, command.Method, externalReference, agentId);
-        await _walletRepository.SaveAsync(wallet, cancellationToken);
+        var auditLog = new AuditLog(
+            Guid.NewGuid(), actor.Id,
+            actor.Role == UserRole.Agent ? AuditActorType.Agent : AuditActorType.Customer,
+            "WalletToppedUp", nameof(Wallet), wallet.Id.ToString(),
+            $"Wallet top-up recorded through {command.Method}.",
+            JsonSerializer.Serialize(new
+            {
+                amount = topUp.Amount,
+                method = topUp.Method.ToString(),
+                externalReference = topUp.ExternalRef,
+                topUpId = topUp.Id
+            }));
+        await _walletRepository.SaveAsync(wallet, auditLog, cancellationToken);
 
         return new WalletTopUpDto(
             topUp.Id,

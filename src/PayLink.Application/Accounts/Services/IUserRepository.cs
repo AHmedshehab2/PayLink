@@ -17,5 +17,6 @@ public interface IUserRepository
 
     Task<User?> GetByIdAsync(Guid userId, CancellationToken cancellationToken = default);
 
-    Task SaveAsync(User user, CancellationToken cancellationToken = default);
+    /// <summary>Commits the user update and immutable audit entry atomically.</summary>
+    Task SaveAsync(User user, AuditLog auditLog, CancellationToken cancellationToken = default);
 }

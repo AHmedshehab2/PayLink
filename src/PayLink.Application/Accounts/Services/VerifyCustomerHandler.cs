@@ -1,5 +1,6 @@
 using PayLink.Application.Common.Exceptions;
 using PayLink.Domain.Enums;
+using PayLink.Domain.Entities;
 
 namespace PayLink.Application.Accounts;
 
@@ -36,7 +37,16 @@ public sealed class VerifyCustomerHandler : IVerifyCustomerHandler
             throw new ApplicationConflictException("Only basic accounts can be upgraded to verified.");
 
         customer.Verify();
-        await _userRepository.SaveAsync(customer, cancellationToken);
+        var auditLog = new AuditLog(
+            Guid.NewGuid(),
+            approver.Id,
+            approver.Role == UserRole.Admin ? AuditActorType.Admin : AuditActorType.Support,
+            "CustomerVerified",
+            nameof(User),
+            customer.Id.ToString(),
+            "Customer identity verification approved.",
+            "{\"from\":\"Basic\",\"to\":\"Verified\"}");
+        await _userRepository.SaveAsync(customer, auditLog, cancellationToken);
 
         return new CustomerVerificationDto(customer.Id, customer.VerificationLevel);
     }

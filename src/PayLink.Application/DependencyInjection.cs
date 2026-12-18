@@ -15,6 +15,9 @@ public static class DependencyInjection
     {
         services.AddScoped<IGetActiveBillersHandler, GetActiveBillersHandler>();
         services.AddScoped<CreatePaymentHandler>();
+        services.AddNotificationApplication();
+        services.AddAuditApplication();
+        services.AddReconciliationApplication();
         return services;
     }
 

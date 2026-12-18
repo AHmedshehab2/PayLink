@@ -78,7 +78,7 @@ public sealed class InitiatePaymentHandler : IInitiatePaymentHandler
         else
         {
             var riskRejection = await _riskChecker.GetRejectionReasonAsync(
-                context.Customer, payment, cancellationToken);
+                context.Customer.Id, cancellationToken);
             if (!string.IsNullOrWhiteSpace(riskRejection))
             {
                 payment.Reject(riskRejection);

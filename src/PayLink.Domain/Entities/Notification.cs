@@ -63,7 +63,9 @@ public class Notification : BaseEntity
         RetryCount++;
         LastError = error.Trim();
 
-        if (RetryCount >= MaxRetries)
+        // RetryCount counts failed delivery attempts. The initial send plus three retries
+        // means the fourth failed attempt is the one that marks the notification undelivered.
+        if (RetryCount > MaxRetries)
         {
             Status = NotificationStatus.Undelivered;
         }

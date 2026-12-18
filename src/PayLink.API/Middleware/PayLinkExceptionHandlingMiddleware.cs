@@ -24,13 +24,16 @@ public static class PayLinkExceptionHandlingMiddleware
                 context.Response.Clear();
                 context.Response.StatusCode = statusCode;
                 context.Response.ContentType = "application/problem+json";
-                await context.Response.WriteAsJsonAsync(new ProblemDetails
+                var problem = new ProblemDetails
                 {
                     Status = statusCode,
                     Title = title,
                     Detail = detail,
                     Instance = context.Request.Path
-                });
+                };
+                await context.Response.WriteAsync(
+                    System.Text.Json.JsonSerializer.Serialize(problem),
+                    context.RequestAborted);
             }
         });
     }

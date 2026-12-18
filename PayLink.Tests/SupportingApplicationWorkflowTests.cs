@@ -40,6 +40,23 @@ public sealed class SupportingApplicationWorkflowTests
     }
 
     [Fact]
+    public void Notification_MarksUndeliveredAfterInitialAttemptAndThreeRetriesFail()
+    {
+        var notification = new Notification(
+            Guid.NewGuid(), null, Guid.NewGuid(), NotificationChannel.Email,
+            "PAYMENT_COMPLETED", "customer@test.com", "Payment completed.");
+
+        notification.MarkFailed("initial delivery failed");
+        notification.MarkFailed("retry one failed");
+        notification.MarkFailed("retry two failed");
+        Assert.Equal(NotificationStatus.Failed, notification.Status);
+        notification.MarkFailed("retry three failed");
+
+        Assert.Equal(NotificationStatus.Undelivered, notification.Status);
+        Assert.Equal(4, notification.RetryCount);
+    }
+
+    [Fact]
     public async Task RecordAuditLog_AppendsImmutableAuditEntry()
     {
         var repository = new AuditLogRepositoryFake();
@@ -100,6 +117,10 @@ public sealed class SupportingApplicationWorkflowTests
     private sealed class NotificationRepositoryFake(Notification? notification) : INotificationRepository
     {
         public Notification? SavedNotification { get; private set; }
+
+        public Task<IReadOnlyList<Guid>> GetDispatchableNotificationIdsAsync(
+            int batchSize, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Guid>>(notification is null ? [] : [notification.Id]);
 
         public Task<Notification?> GetForDispatchAsync(Guid notificationId, CancellationToken cancellationToken = default) =>
             Task.FromResult(notification?.Id == notificationId ? notification : null);
