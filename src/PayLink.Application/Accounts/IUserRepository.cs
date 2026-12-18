@@ -17,5 +17,9 @@ public interface IUserRepository
 
     Task<User?> GetByIdAsync(Guid userId, CancellationToken cancellationToken = default);
 
+    Task<User?> GetByEmailAsync(string normalizedEmail, CancellationToken cancellationToken = default);
+
+    Task<Guid?> GetWalletIdByUserIdAsync(Guid userId, CancellationToken cancellationToken = default);
+
     Task SaveAsync(User user, CancellationToken cancellationToken = default);
 }

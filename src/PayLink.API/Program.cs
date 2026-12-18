@@ -1,45 +1,58 @@
-
+using Microsoft.AspNetCore.Authentication;
+using PayLink.API.Authentication;
+using PayLink.API.Endpoints;
+using PayLink.API.Middleware;
+using PayLink.Application;
+using PayLink.Domain.Enums;
 using PayLink.Infrastructure;
 using PayLink.Infrastructure.Data;
-using PayLink.Application.Billers;
-using PayLink.Application;
-using PayLink.Application.Payments;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Register Infrastructure services
+// Register Application and Infrastructure services
 builder.Services.AddApplication();
+builder.Services.AddAccountApplication();
+builder.Services.AddWalletApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+
+// Register JWT Bearer Authentication and Role Authorization
+builder.Services.AddAuthentication("Bearer")
+    .AddScheme<AuthenticationSchemeOptions, JwtBearerAuthenticationHandler>("Bearer", _ => { });
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("CustomerOnly", policy => policy.RequireRole(nameof(UserRole.Customer)));
+    options.AddPolicy("AgentOnly", policy => policy.RequireRole(nameof(UserRole.Agent)));
+    options.AddPolicy("CustomerOrAgent", policy =>
+        policy.RequireRole(nameof(UserRole.Customer), nameof(UserRole.Agent)));
+    options.AddPolicy("SupportOrAdmin", policy =>
+        policy.RequireRole(nameof(UserRole.Support), nameof(UserRole.Admin)));
+    options.AddPolicy("AdminOnly", policy => policy.RequireRole(nameof(UserRole.Admin)));
+});
 
 // Register OpenAPI
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
 
-// API health check
-app.MapGet("/health", () =>
-    Results.Ok(new { status = "ok" }));
+// Health checks
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
+    .WithTags("Health")
+    .WithName("HealthCheck")
+    .WithSummary("Basic API liveness check.")
+    .AllowAnonymous();
 
-// Biller catalog API
-app.MapGet("/api/billers", async (
-    IGetActiveBillersHandler handler,
-    CancellationToken cancellationToken) =>
-{
-    var billers = await handler.HandleAsync(
-        new GetActiveBillersQuery(), cancellationToken);
-
-    return Results.Ok(billers);
-});
-
-// Database connectivity check
 app.MapGet("/health/database", async (PayLinkDbContext dbContext) =>
 {
     var canConnect = await dbContext.Database.CanConnectAsync();
@@ -49,31 +62,19 @@ app.MapGet("/health/database", async (PayLinkDbContext dbContext) =>
         : Results.Problem(
             title: "Database connection failed",
             statusCode: 503);
-});
+})
+.WithTags("Health")
+.WithName("DatabaseHealthCheck")
+.WithSummary("PostgreSQL database connectivity check.")
+.AllowAnonymous();
 
-// Create payment API
-app.MapPost("/api/payments", async (
-    CreatePaymentCommand command,
-    CreatePaymentHandler handler,
-    CancellationToken cancellationToken) =>
-{
-    try
-    {
-        var result = await handler.HandleAsync(
-            command,
-            cancellationToken);
-
-        return Results.Ok(result);
-    }
-    catch (ArgumentException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
-});
+// Application & API endpoints
+app.MapAuthEndpoints();
+app.MapAccountEndpoints();
+app.MapWalletEndpoints();
+app.MapBillerEndpoints();
+app.MapPaymentEndpoints();
+app.MapAdminAndSupportEndpoints();
 
 app.Run();
 
