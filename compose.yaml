@@ -12,6 +12,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      electroco-mock:
+        condition: service_started
+      aquaco-mock:
+        condition: service_started
+      topupnet-mock:
+        condition: service_started
 
   db:
     image: postgres:17-alpine
@@ -28,6 +34,42 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  electroco-mock:
+    image: node:20-alpine
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    environment:
+      BILLER_NAME: ElectroCo
+      PORT: 8080
+    volumes:
+      - ./mocks/billers:/app:ro
+    ports:
+      - "8081:8080"
+
+  aquaco-mock:
+    image: node:20-alpine
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    environment:
+      BILLER_NAME: AquaCo
+      PORT: 8080
+    volumes:
+      - ./mocks/billers:/app:ro
+    ports:
+      - "8082:8080"
+
+  topupnet-mock:
+    image: node:20-alpine
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    environment:
+      BILLER_NAME: TopUpNet
+      PORT: 8080
+    volumes:
+      - ./mocks/billers:/app:ro
+    ports:
+      - "8083:8080"
 
 volumes:
   paylink-postgres-data:

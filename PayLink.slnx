@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="PayLink.Tests/PayLink.Tests.csproj" />
     <Project Path="src/PayLink.Application/PayLink.Application.csproj" />
     <Project Path="src/PayLink.Domain/PayLink.Domain.csproj" />
     <Project Path="src/PayLink.Infrastructure/PayLink.Infrastructure.csproj" />
@@ -7,5 +8,4 @@
   <Folder Name="/src/PayLink.API/">
     <Project Path="src/PayLink.API/PayLink.csproj" />
   </Folder>
-  <Project Path="PayLink.Tests/PayLink.Tests.csproj" />
 </Solution>

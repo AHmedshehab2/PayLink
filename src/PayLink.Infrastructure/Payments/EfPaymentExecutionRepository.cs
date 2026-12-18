@@ -155,6 +155,7 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
         try
         {
             billerResult = await _gateway.PayAsync(
+                command.BillerServiceId,
                 command.AccountIdentifier,
                 command.BillAmount,
                 cancellationToken);
@@ -217,6 +218,7 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
                     billerResult.TransactionReference,
                     command.AgentId.HasValue,
                     savedAgentWallet);
+
                 break;
 
             case BillerPaymentOutcome.Failed:
@@ -226,12 +228,14 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
                 savedCustomerWallet.ReleaseHold(paymentId, failureReason);
                 savedPayment.MarkFailed(failureReason);
                 savedPayment.MarkRefunded();
+
                 break;
 
             case BillerPaymentOutcome.Unknown:
-                savedPayment.MarkUnknown(
-                    billerResult.FailureReason ??
-                    "Biller payment result is unknown. Funds remain on hold.");
+                var unknownReason = billerResult.FailureReason ??
+                    "Biller payment result is unknown. Funds remain on hold.";
+                savedPayment.MarkUnknown(unknownReason);
+
                 break;
 
             default:
@@ -256,10 +260,15 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
             savedPayment.FailureReason ?? "Biller payment result was recorded.", resultDetails));
         _db.AuditLogs.Add(new AuditLog(
             Guid.NewGuid(), actorId, actorType,
-            savedPayment.Status == PaymentStatus.Completed ? "WalletHoldCaptured" : "WalletHoldReleased",
+            savedPayment.Status switch
+            {
+                PaymentStatus.Completed => "WalletHoldCaptured",
+                PaymentStatus.Unknown => "WalletHoldRetained",
+                _ => "WalletHoldReleased"
+            },
             nameof(Wallet), savedCustomerWallet.Id.ToString(),
             "The biller payment result was recorded.", resultDetails));
-        if (savedPayment.Status is PaymentStatus.Completed or PaymentStatus.Refunded)
+        if (savedPayment.Status is PaymentStatus.Completed or PaymentStatus.Refunded or PaymentStatus.Unknown)
             AddCustomerPaymentNotifications(customer, savedPayment);
 
         await _db.SaveChangesAsync(CancellationToken.None);
@@ -271,11 +280,12 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
     private void AddCustomerPaymentNotifications(User? customer, Payment payment)
     {
         if (customer is null) return;
-        var completed = payment.Status == PaymentStatus.Completed;
-        var template = completed ? "PAYMENT_COMPLETED" : "PAYMENT_FAILED";
-        var body = completed
-            ? $"Payment {payment.Reference} completed. Total: {payment.TotalAmount:0.00} EGP."
-            : $"Payment {payment.Reference} failed and held funds were returned. {payment.FailureReason}";
+        var (template, body) = payment.Status switch
+        {
+            PaymentStatus.Completed => ("PAYMENT_COMPLETED", $"Payment {payment.Reference} completed. Total: {payment.TotalAmount:0.00} EGP."),
+            PaymentStatus.Unknown => ("PAYMENT_UNKNOWN", $"Payment {payment.Reference} is being processed. {payment.FailureReason}"),
+            _ => ("PAYMENT_FAILED", $"Payment {payment.Reference} failed and held funds were returned. {payment.FailureReason}")
+        };
         _db.Notifications.Add(new Notification(
             Guid.NewGuid(), payment.Id, customer.Id, NotificationChannel.Sms, template, customer.Phone, body));
         _db.Notifications.Add(new Notification(
