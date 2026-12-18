@@ -2,9 +2,16 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+
 using PayLink.Infrastructure.Data;
 using PayLink.Application.Billers;
 using PayLink.Infrastructure.Billers;
+using PayLink.Application.Fees;
+using PayLink.Infrastructure.Fees;
+using PayLink.Application.Payments;
+using PayLink.Infrastructure.Payments;
+using PayLink.Application.SystemConfigs;
+using PayLink.Infrastructure.SystemConfigs;
 
 namespace PayLink.Infrastructure;
 
@@ -21,6 +28,13 @@ public static class DependencyInjection
             options.UseNpgsql(connectionString));
 
         services.AddScoped<IBillerRepository, BillerCatalogService>();
+        services.AddScoped<IFeeCalculationService, FeeCalculationService>();
+        services.AddScoped<IPaymentLimitService, PaymentLimitService>();
+        services.AddScoped<ISystemConfigService, SystemConfigService>();
+
+        // Payment execution
+        services.AddScoped<IPaymentExecutionRepository, EfPaymentExecutionRepository>();
+        services.AddScoped<IBillerPaymentGateway, SimulatedBillerPaymentGateway>();
 
         return services;
     }

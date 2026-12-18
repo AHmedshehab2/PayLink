@@ -3,6 +3,7 @@ using PayLink.Infrastructure;
 using PayLink.Infrastructure.Data;
 using PayLink.Application.Billers;
 using PayLink.Application;
+using PayLink.Application.Payments;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -48,6 +49,30 @@ app.MapGet("/health/database", async (PayLinkDbContext dbContext) =>
         : Results.Problem(
             title: "Database connection failed",
             statusCode: 503);
+});
+
+// Create payment API
+app.MapPost("/api/payments", async (
+    CreatePaymentCommand command,
+    CreatePaymentHandler handler,
+    CancellationToken cancellationToken) =>
+{
+    try
+    {
+        var result = await handler.HandleAsync(
+            command,
+            cancellationToken);
+
+        return Results.Ok(result);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
 });
 
 app.Run();

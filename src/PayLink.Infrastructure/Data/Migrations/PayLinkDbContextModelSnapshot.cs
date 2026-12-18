@@ -313,7 +313,9 @@ namespace PayLink.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PaymentId");
+                    b.HasIndex("PaymentId")
+                        .IsUnique()
+                        .HasFilter("\"payment_id\" IS NOT NULL AND \"entry_type\" = 'Commission'");
 
                     b.HasIndex("WalletId", "CreatedAt");
 
@@ -576,9 +578,9 @@ namespace PayLink.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("BillerId");
-
                     b.HasIndex("CreatedBy");
+
+                    b.HasIndex("BillerId", "IsActive");
 
                     b.ToTable("promotions", (string)null);
                 });

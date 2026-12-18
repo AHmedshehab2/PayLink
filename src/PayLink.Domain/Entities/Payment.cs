@@ -1,3 +1,4 @@
+
 using PayLink.Domain.Common;
 using PayLink.Domain.Enums;
 using PayLink.Domain.Exceptions;
@@ -74,7 +75,13 @@ public class Payment : BaseEntity
         CreatedAt = DateTimeOffset.UtcNow;
         UpdatedAt = CreatedAt;
 
-        _stateHistory.Add(new PaymentStateHistory(Guid.NewGuid(), Id, null, PaymentStatus.Initiated, "PaymentCreated", "Payment initiated."));
+        _stateHistory.Add(new PaymentStateHistory(
+            Guid.NewGuid(),
+            Id,
+            null,
+            PaymentStatus.Initiated,
+            "PaymentCreated",
+            "Payment initiated."));
     }
 
     public void MarkFundsHeld(string reason = "Fraud checks passed and funds held.")
@@ -86,6 +93,7 @@ public class Payment : BaseEntity
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new DomainValidationException("Rejection reason is required.");
+
         FailureReason = reason.Trim();
         Transition(PaymentStatus.Initiated, PaymentStatus.Rejected, "PaymentRejected", reason.Trim());
     }
@@ -95,17 +103,64 @@ public class Payment : BaseEntity
         Transition(PaymentStatus.FundsHeld, PaymentStatus.SentToBiller, "SentToBiller", reason);
     }
 
-    public void MarkCompleted(string? billerTxRef, bool isAgentPayment)
+    public void MarkCompleted(
+        string? billerTxRef,
+        bool isAgentPayment,
+        Wallet? agentWallet = null)
     {
         if (Status is not (PaymentStatus.SentToBiller or PaymentStatus.Unknown))
-            throw new InvalidPaymentStateException(Status.ToString(), PaymentStatus.Completed.ToString());
+            throw new InvalidPaymentStateException(
+                Status.ToString(),
+                PaymentStatus.Completed.ToString());
+
+        decimal commission = 0m;
+
+        if (isAgentPayment)
+        {
+            if (!AgentId.HasValue || AgentId.Value == Guid.Empty)
+                throw new DomainValidationException(
+                    "Agent ID is required for agent payments.");
+
+            if (agentWallet is null)
+                throw new DomainValidationException(
+                    "Agent wallet is required to credit commission.");
+
+            if (agentWallet.UserId != AgentId.Value)
+                throw new DomainValidationException(
+                    "The provided wallet does not belong to this agent.");
+
+            commission = decimal.Round(
+                ServiceFee * 0.40m,
+                2,
+                MidpointRounding.AwayFromZero);
+
+            if (commission > 0)
+            {
+                agentWallet.CreditCommission(
+                    commission,
+                    Id,
+                    Reference,
+                    $"40% commission for payment {Reference}.");
+            }
+        }
 
         var from = Status;
+
+        AgentCommission = commission;
         Status = PaymentStatus.Completed;
-        BillerTxRef = string.IsNullOrWhiteSpace(billerTxRef) ? BillerTxRef : billerTxRef.Trim();
-        AgentCommission = isAgentPayment ? decimal.Round(ServiceFee * 0.40m, 2, MidpointRounding.AwayFromZero) : 0m;
+
+        BillerTxRef = string.IsNullOrWhiteSpace(billerTxRef)
+            ? BillerTxRef
+            : billerTxRef.Trim();
+
         NextRetryAt = null;
-        AddHistory(from, Status, "PaymentCompleted", "Biller confirmed payment.");
+
+        AddHistory(
+            from,
+            Status,
+            "PaymentCompleted",
+            "Biller confirmed payment.");
+
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 
@@ -113,13 +168,17 @@ public class Payment : BaseEntity
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new DomainValidationException("Failure reason is required.");
+
         if (Status is not (PaymentStatus.SentToBiller or PaymentStatus.Unknown))
-            throw new InvalidPaymentStateException(Status.ToString(), PaymentStatus.Failed.ToString());
+            throw new InvalidPaymentStateException(
+                Status.ToString(),
+                PaymentStatus.Failed.ToString());
 
         var from = Status;
         Status = PaymentStatus.Failed;
         FailureReason = reason.Trim();
         NextRetryAt = null;
+
         AddHistory(from, Status, "PaymentFailed", reason.Trim());
         UpdatedAt = DateTimeOffset.UtcNow;
     }
@@ -127,9 +186,12 @@ public class Payment : BaseEntity
     public void MarkUnknown(string reason = "No definite biller response within timeout.")
     {
         EnsureCanTransition(PaymentStatus.SentToBiller, PaymentStatus.Unknown);
+
         var from = Status;
         Status = PaymentStatus.Unknown;
+
         ScheduleNextRetry();
+
         AddHistory(from, Status, "PaymentUnknown", reason);
         UpdatedAt = DateTimeOffset.UtcNow;
     }
@@ -143,6 +205,7 @@ public class Payment : BaseEntity
     {
         if (Status != PaymentStatus.Unknown)
             throw new DomainException("Only unknown payments can be retried.");
+
         if (RetryCount >= 3)
             throw new DomainException("Retry limit has been reached.");
 
@@ -153,7 +216,10 @@ public class Payment : BaseEntity
 
     public bool CanRetry(DateTimeOffset now)
     {
-        return Status == PaymentStatus.Unknown && RetryCount < 3 && NextRetryAt.HasValue && NextRetryAt.Value <= now;
+        return Status == PaymentStatus.Unknown
+            && RetryCount < 3
+            && NextRetryAt.HasValue
+            && NextRetryAt.Value <= now;
     }
 
     private void ScheduleNextRetry(DateTimeOffset? from = null)
@@ -165,6 +231,7 @@ public class Payment : BaseEntity
         }
 
         var baseTime = from ?? DateTimeOffset.UtcNow;
+
         var delayMinutes = RetryCount switch
         {
             0 => 1,
@@ -172,14 +239,21 @@ public class Payment : BaseEntity
             2 => 15,
             _ => 15
         };
+
         NextRetryAt = baseTime.AddMinutes(delayMinutes);
     }
 
-    private void Transition(PaymentStatus expected, PaymentStatus target, string eventName, string reason)
+    private void Transition(
+        PaymentStatus expected,
+        PaymentStatus target,
+        string eventName,
+        string reason)
     {
         EnsureCanTransition(expected, target);
+
         var from = Status;
         Status = target;
+
         AddHistory(from, target, eventName, reason);
         UpdatedAt = DateTimeOffset.UtcNow;
     }
@@ -187,11 +261,23 @@ public class Payment : BaseEntity
     private void EnsureCanTransition(PaymentStatus expected, PaymentStatus target)
     {
         if (Status != expected)
-            throw new InvalidPaymentStateException(Status.ToString(), target.ToString());
+            throw new InvalidPaymentStateException(
+                Status.ToString(),
+                target.ToString());
     }
 
-    private void AddHistory(PaymentStatus? from, PaymentStatus to, string eventName, string reason)
+    private void AddHistory(
+        PaymentStatus? from,
+        PaymentStatus to,
+        string eventName,
+        string reason)
     {
-        _stateHistory.Add(new PaymentStateHistory(Guid.NewGuid(), Id, from, to, eventName, reason));
+        _stateHistory.Add(new PaymentStateHistory(
+            Guid.NewGuid(),
+            Id,
+            from,
+            to,
+            eventName,
+            reason));
     }
 }
