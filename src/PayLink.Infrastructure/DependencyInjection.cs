@@ -58,6 +58,8 @@ public static class DependencyInjection
 
         // Billers, Fees, Configs
         services.AddScoped<IBillerRepository, BillerCatalogService>();
+        services.AddSingleton(_ => new HttpClient { Timeout = TimeSpan.FromSeconds(10) });
+        services.AddScoped<IBillerInquiryProvider, HttpBillerInquiryProvider>();
         services.AddScoped<IFeeCalculationService, FeeCalculationService>();
         services.AddScoped<IPaymentLimitService, PaymentLimitService>();
         services.AddSingleton<TimeProvider>(TimeProvider.System);

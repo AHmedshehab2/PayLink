@@ -227,7 +227,6 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
 
                 savedCustomerWallet.ReleaseHold(paymentId, failureReason);
                 savedPayment.MarkFailed(failureReason);
-                savedPayment.MarkRefunded();
 
                 break;
 
@@ -268,7 +267,7 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
             },
             nameof(Wallet), savedCustomerWallet.Id.ToString(),
             "The biller payment result was recorded.", resultDetails));
-        if (savedPayment.Status is PaymentStatus.Completed or PaymentStatus.Refunded or PaymentStatus.Unknown)
+        if (savedPayment.Status is PaymentStatus.Completed or PaymentStatus.Failed or PaymentStatus.Unknown)
             AddCustomerPaymentNotifications(customer, savedPayment);
 
         await _db.SaveChangesAsync(CancellationToken.None);
