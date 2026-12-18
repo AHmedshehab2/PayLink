@@ -1,7 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using PayLink.Application.Accounts;
+using PayLink.Application.Auditing;
 using PayLink.Application.Billers;
+using PayLink.Application.Notifications;
 using PayLink.Application.Payments;
+using PayLink.Application.Reconciliation;
 using PayLink.Application.Refunds;
 using PayLink.Application.Wallets;
 namespace PayLink.Application;
@@ -52,6 +55,25 @@ public static class DependencyInjection
     {
         services.AddScoped<IRequestRefundHandler, RequestRefundHandler>();
         services.AddScoped<IDecideRefundHandler, DecideRefundHandler>();
+        return services;
+    }
+
+    public static IServiceCollection AddNotificationApplication(this IServiceCollection services)
+    {
+        services.AddScoped<IDispatchNotificationHandler, DispatchNotificationHandler>();
+        return services;
+    }
+
+    public static IServiceCollection AddAuditApplication(this IServiceCollection services)
+    {
+        services.AddScoped<IRecordAuditLogHandler, RecordAuditLogHandler>();
+        return services;
+    }
+
+    public static IServiceCollection AddReconciliationApplication(this IServiceCollection services)
+    {
+        services.AddScoped<IReconcileSettlementHandler, ReconcileSettlementHandler>();
+        services.AddScoped<IGetDailyPaymentTotalsHandler, GetDailyPaymentTotalsHandler>();
         return services;
     }
 }

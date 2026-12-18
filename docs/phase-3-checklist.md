@@ -1,7 +1,7 @@
 # Phase 3 — Application Layer Checklist
 
 **Team:** Ahmed, Sherif, Abo Bakr, Fares
-**Last updated:** 17 December 2026
+**Last updated:** 18 December 2026
 
 Use `[x]` only when implemented and checked, `[~]` while active, and `[ ]` when not started. This checklist tracks application workflows and their contracts; it does not replace tests or PR review.
 
@@ -26,8 +26,10 @@ Use `[x]` only when implemented and checked, `[~]` while active, and `[ ]` when 
 
 ## Supporting workflows and completion
 
-- [ ] **3.11 Fee, promotion, limit, fraud, and commission policies** — Keep business decisions in Application/domain contracts and configuration (FR-10–FR-14, FR-24).
-- [ ] **3.12 Notification and audit ports/use cases** — Payment completion must not fail when notification delivery fails; record money movement and administrative actions (FR-23, FR-25).
-- [ ] **3.13 Reconciliation and daily totals queries** — Produce discrepancies and biller-grouped operational totals (FR-26, FR-28).
-- [ ] **3.14 Application validation and error mapping** — Consistent validation failures and domain error translation across implemented workflows.
-- [ ] **3.15 Application workflow tests** — Unit tests for handlers, validation, and business orchestration; integration testing is tracked separately.
+- [~] **3.11 Fee, promotion, limit, fraud, and commission policies** — Latest `main` adds fee/promotion calculation, configurable daily limits, and idempotent agent commissions with service tests. A concrete fraud/risk checker and integration with the inquiry-backed payment workflow remain.
+- [~] **3.12 Notification and audit ports/use cases** — Added notification dispatch/retry and audit recording use cases and repository/sender ports. Payment execution stores audit records and pending SMS/push notifications in its transaction; notification sender/repository adapters and post-commit dispatch remain.
+- [~] **3.13 Reconciliation and daily totals queries** — Added settlement comparison and daily totals query handlers/DTOs/contracts. Settlement file parsing/import, repository implementation, operational API, and tests remain.
+- [x] **3.14 Application validation and error mapping** — Added request validation in the new workflows and centralized API ProblemDetails mapping for validation, domain, not-found, conflict, forbidden, and upstream biller failures. Release build and API smoke test pass.
+- [~] **3.15 Application workflow tests** — Latest `main` includes tests for fees, limits, commissions, system configuration, and biller service rules. Added focused notification failure/retry, audit append, settlement reconciliation, validation, and daily totals tests. All 35 current tests pass; tests for inquiry, payment, account/wallet, refund, and exception mapping remain; integration testing is tracked separately.
+
+Phase 3 has the core workflows and contracts in place. Remaining work is primarily adapters, API wiring, and automated workflow coverage; those are tracked with Phase 4 and 3.15.

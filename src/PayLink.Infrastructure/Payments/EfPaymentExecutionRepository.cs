@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PayLink.Application.Payments;
 using PayLink.Domain.Entities;
@@ -12,6 +13,7 @@ namespace PayLink.Infrastructure.Payments;
 
 public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
 {
+    private const int MaximumAuditReasonLength = 500;
     private readonly PayLinkDbContext _db;
     private readonly IBillerPaymentGateway _gateway;
 
@@ -70,6 +72,7 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
         }
 
         var customerWallet = await _db.Wallets
+            .Include(x => x.User)
             .Include(x => x.LedgerEntries)
             .Include(x => x.Holds)
             .FirstOrDefaultAsync(
@@ -123,6 +126,28 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
 
         payment.MarkFundsHeld();
         payment.MarkSentToBiller();
+
+        var actorId = command.AgentId ?? customerWallet.UserId;
+        var actorType = command.AgentId.HasValue
+            ? AuditActorType.Agent
+            : AuditActorType.Customer;
+        var paymentDetails = JsonSerializer.Serialize(new
+        {
+            paymentReference = reference,
+            billAmount = payment.BillAmount,
+            serviceFee,
+            totalAmount = payment.TotalAmount,
+            idempotencyKey = command.IdempotencyKey
+        });
+
+        _db.AuditLogs.Add(new AuditLog(
+            Guid.NewGuid(), actorId, actorType,
+            "PaymentInitiated", nameof(Payment), payment.Id.ToString(),
+            "Customer initiated a bill payment.", paymentDetails));
+        _db.AuditLogs.Add(new AuditLog(
+            Guid.NewGuid(), actorId, actorType,
+            "WalletHoldPlaced", nameof(Wallet), customerWallet.Id.ToString(),
+            "Funds were held before submitting the payment to the biller.", paymentDetails));
 
         _db.Payments.Add(payment);
 
@@ -180,6 +205,40 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
             payment.MarkRefunded();
         }
 
+        var finalAction = payment.Status == PaymentStatus.Completed
+            ? "PaymentCompleted"
+            : "PaymentFailedAndRefunded";
+        var resultDetails = JsonSerializer.Serialize(new
+        {
+            paymentReference = reference,
+            payment.Status,
+            payment.BillerTxRef,
+            payment.FailureReason,
+            payment.AgentCommission
+        });
+        _db.AuditLogs.Add(new AuditLog(
+            Guid.NewGuid(), actorId, actorType,
+            finalAction, nameof(Payment), payment.Id.ToString(),
+            TruncateAuditReason(payment.FailureReason ?? "Biller payment result was recorded."), resultDetails));
+        _db.AuditLogs.Add(new AuditLog(
+            Guid.NewGuid(), actorId, actorType,
+            payment.Status == PaymentStatus.Completed ? "WalletHoldCaptured" : "WalletHoldReleased",
+            nameof(Wallet), customerWallet.Id.ToString(),
+            payment.Status == PaymentStatus.Completed
+                ? "The payment was confirmed and held funds were captured."
+                : "The biller refused the payment and held funds were returned.",
+            resultDetails));
+
+        if (payment.AgentId.HasValue && payment.AgentCommission > 0m && agentWallet is not null)
+        {
+            _db.AuditLogs.Add(new AuditLog(
+                Guid.NewGuid(), null, AuditActorType.System,
+                "AgentCommissionCredited", nameof(Wallet), agentWallet.Id.ToString(),
+                "Commission was credited after successful payment completion.", resultDetails));
+        }
+
+        AddCustomerPaymentNotifications(customerWallet.User, payment);
+
         // Detect entities added to aggregate collections after the first save.
         _db.ChangeTracker.DetectChanges();
 
@@ -208,6 +267,30 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
 
         return Map(payment, promotionApplied);
     }
+
+    private void AddCustomerPaymentNotifications(User? customer, Payment payment)
+    {
+        if (customer is null || payment.Status is not (PaymentStatus.Completed or PaymentStatus.Refunded))
+            return;
+
+        var completed = payment.Status == PaymentStatus.Completed;
+        var template = completed ? "PAYMENT_COMPLETED" : "PAYMENT_FAILED";
+        var body = completed
+            ? $"Payment {payment.Reference} completed. Total: {payment.TotalAmount:0.00} EGP."
+            : $"Payment {payment.Reference} failed and the held funds were returned. {payment.FailureReason}";
+
+        _db.Notifications.Add(new Notification(
+            Guid.NewGuid(), payment.Id, customer.Id,
+            NotificationChannel.Sms, template, customer.Phone, body));
+        _db.Notifications.Add(new Notification(
+            Guid.NewGuid(), payment.Id, customer.Id,
+            NotificationChannel.Push, template, customer.Id.ToString(), body));
+    }
+
+    private static string TruncateAuditReason(string reason) =>
+        reason.Length <= MaximumAuditReasonLength
+            ? reason
+            : reason[..MaximumAuditReasonLength];
 
     private static CreatePaymentResult Map(
         Payment payment,

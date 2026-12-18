@@ -4,6 +4,7 @@ using PayLink.Infrastructure.Data;
 using PayLink.Application.Billers;
 using PayLink.Application;
 using PayLink.Application.Payments;
+using PayLink.API.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +24,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UsePayLinkExceptionHandling();
 
 // API health check
 app.MapGet("/health", () =>
@@ -57,22 +59,8 @@ app.MapPost("/api/payments", async (
     CreatePaymentHandler handler,
     CancellationToken cancellationToken) =>
 {
-    try
-    {
-        var result = await handler.HandleAsync(
-            command,
-            cancellationToken);
-
-        return Results.Ok(result);
-    }
-    catch (ArgumentException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
+    var result = await handler.HandleAsync(command, cancellationToken);
+    return Results.Ok(result);
 });
 
 app.Run();
