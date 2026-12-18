@@ -71,6 +71,14 @@ public sealed class SimulatedBillerPaymentGateway : IBillerPaymentGateway
                 null);
         }
 
+        // ElectroCo v2 change request: only ElectroCo integration changes.
+        var isElectroCo = string.Equals(service.Biller.Code, "ELECTROCO", StringComparison.OrdinalIgnoreCase)
+            || service.Biller.AdapterType.Contains("ElectroCo", StringComparison.OrdinalIgnoreCase);
+        if (isElectroCo)
+        {
+            return await ElectroCoV2PaymentAdapter.PayAsync(Http, baseUrl, accountIdentifier, amount, cancellationToken);
+        }
+
         var request = new
         {
             serviceCode = service.Code,
