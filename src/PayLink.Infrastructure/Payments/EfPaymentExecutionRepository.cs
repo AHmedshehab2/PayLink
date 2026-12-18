@@ -1,7 +1,3 @@
-
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PayLink.Application.Payments;
@@ -13,7 +9,6 @@ namespace PayLink.Infrastructure.Payments;
 
 public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
 {
-    private const int MaximumAuditReasonLength = 500;
     private readonly PayLinkDbContext _db;
     private readonly IBillerPaymentGateway _gateway;
 
@@ -57,240 +52,235 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
         bool promotionApplied,
         CancellationToken cancellationToken)
     {
-        await using var transaction =
-            await _db.Database.BeginTransactionAsync(cancellationToken);
+        Guid paymentId;
+        string reference;
 
-        var existing = await _db.Payments
-            .FirstOrDefaultAsync(
-                x => x.IdempotencyKey == command.IdempotencyKey,
-                cancellationToken);
-
-        if (existing is not null)
+        // Phase 1: Create payment and reserve customer funds.
+        await using (var transaction =
+            await _db.Database.BeginTransactionAsync(cancellationToken))
         {
+            var existing = await _db.Payments
+                .FirstOrDefaultAsync(
+                    x => x.IdempotencyKey == command.IdempotencyKey,
+                    cancellationToken);
+
+            if (existing is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+                return Map(existing, promotionApplied);
+            }
+
+            var customerWallet = await _db.Wallets
+                .Include(x => x.User)
+                .Include(x => x.LedgerEntries)
+                .Include(x => x.Holds)
+                .FirstOrDefaultAsync(
+                    x => x.Id == command.CustomerWalletId,
+                    cancellationToken);
+
+            if (customerWallet is null)
+                throw new InvalidOperationException("Customer wallet not found.");
+
+            Wallet? agentWallet = null;
+
+            if (command.AgentId.HasValue)
+            {
+                var agent = await _db.Users
+                    .FirstOrDefaultAsync(
+                        x => x.Id == command.AgentId.Value,
+                        cancellationToken);
+
+                if (agent is null || agent.Role != UserRole.Agent)
+                    throw new InvalidOperationException("Invalid agent.");
+
+                agentWallet = await _db.Wallets
+                    .FirstOrDefaultAsync(
+                        x => x.UserId == command.AgentId.Value,
+                        cancellationToken);
+
+                if (agentWallet is null)
+                    throw new InvalidOperationException("Agent wallet not found.");
+            }
+
+            paymentId = Guid.NewGuid();
+            reference = $"PAY-{Guid.NewGuid():N}";
+
+            var payment = new Payment(
+                paymentId,
+                reference,
+                command.IdempotencyKey,
+                command.CustomerWalletId,
+                command.AgentId,
+                command.BillerServiceId,
+                command.AccountIdentifier,
+                command.BillAmount,
+                serviceFee);
+
+            customerWallet.PlaceHold(
+                paymentId,
+                command.BillAmount + serviceFee,
+                reference);
+
+            payment.MarkFundsHeld();
+            payment.MarkSentToBiller();
+
+            var actorId = command.AgentId ?? customerWallet.UserId;
+            var actorType = command.AgentId.HasValue ? AuditActorType.Agent : AuditActorType.Customer;
+            var details = JsonSerializer.Serialize(new
+            {
+                paymentReference = reference,
+                billAmount = payment.BillAmount,
+                serviceFee,
+                totalAmount = payment.TotalAmount,
+                idempotencyKey = command.IdempotencyKey
+            });
+            _db.AuditLogs.Add(new AuditLog(
+                Guid.NewGuid(), actorId, actorType, "PaymentInitiated",
+                nameof(Payment), payment.Id.ToString(), "Customer initiated a bill payment.", details));
+            _db.AuditLogs.Add(new AuditLog(
+                Guid.NewGuid(), actorId, actorType, "WalletHoldPlaced",
+                nameof(Wallet), customerWallet.Id.ToString(), "Funds were held before submitting the payment to the biller.", details));
+
+            _db.Payments.Add(payment);
+
+            await _db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return Map(existing, promotionApplied);
         }
 
-        var customerWallet = await _db.Wallets
-            .Include(x => x.User)
+        // Phase 2: Call the external gateway without holding database locks.
+        _db.ChangeTracker.Clear();
+
+        BillerPaymentResult billerResult;
+
+        try
+        {
+            billerResult = await _gateway.PayAsync(
+                command.AccountIdentifier,
+                command.BillAmount,
+                cancellationToken);
+        }
+        catch (Exception)
+        {
+            billerResult = new BillerPaymentResult(
+                BillerPaymentOutcome.Unknown,
+                null,
+                "No definite response received from biller.");
+        }
+
+        // Phase 3: Load fresh entities and persist the gateway outcome.
+        await using var resultTransaction =
+            await _db.Database.BeginTransactionAsync(CancellationToken.None);
+
+        var savedPayment = await _db.Payments
+            .Include(x => x.StateHistory)
+            .FirstOrDefaultAsync(
+                x => x.Id == paymentId,
+                CancellationToken.None);
+
+        if (savedPayment is null)
+            throw new InvalidOperationException("Payment record was not found.");
+
+        var savedCustomerWallet = await _db.Wallets
             .Include(x => x.LedgerEntries)
             .Include(x => x.Holds)
             .FirstOrDefaultAsync(
                 x => x.Id == command.CustomerWalletId,
-                cancellationToken);
+                CancellationToken.None);
 
-        if (customerWallet is null)
+        if (savedCustomerWallet is null)
             throw new InvalidOperationException("Customer wallet not found.");
 
-        Wallet? agentWallet = null;
+        var customer = await _db.Users.FirstOrDefaultAsync(
+            x => x.Id == savedCustomerWallet.UserId, CancellationToken.None);
+
+        Wallet? savedAgentWallet = null;
 
         if (command.AgentId.HasValue)
         {
-            var agent = await _db.Users
-                .FirstOrDefaultAsync(
-                    x => x.Id == command.AgentId.Value,
-                    cancellationToken);
-
-            if (agent is null || agent.Role != UserRole.Agent)
-                throw new InvalidOperationException("Invalid agent.");
-
-            agentWallet = await _db.Wallets
+            savedAgentWallet = await _db.Wallets
                 .Include(x => x.LedgerEntries)
                 .Include(x => x.Holds)
                 .FirstOrDefaultAsync(
                     x => x.UserId == command.AgentId.Value,
-                    cancellationToken);
+                    CancellationToken.None);
 
-            if (agentWallet is null)
+            if (savedAgentWallet is null)
                 throw new InvalidOperationException("Agent wallet not found.");
         }
 
-        var paymentId = Guid.NewGuid();
-        var reference = $"PAY-{Guid.NewGuid():N}";
-
-        var payment = new Payment(
-            paymentId,
-            reference,
-            command.IdempotencyKey,
-            command.CustomerWalletId,
-            command.AgentId,
-            command.BillerServiceId,
-            command.AccountIdentifier,
-            command.BillAmount,
-            serviceFee);
-
-        customerWallet.PlaceHold(
-            paymentId,
-            command.BillAmount + serviceFee,
-            reference);
-
-        payment.MarkFundsHeld();
-        payment.MarkSentToBiller();
-
-        var actorId = command.AgentId ?? customerWallet.UserId;
-        var actorType = command.AgentId.HasValue
-            ? AuditActorType.Agent
-            : AuditActorType.Customer;
-        var paymentDetails = JsonSerializer.Serialize(new
+        switch (billerResult.Outcome)
         {
-            paymentReference = reference,
-            billAmount = payment.BillAmount,
-            serviceFee,
-            totalAmount = payment.TotalAmount,
-            idempotencyKey = command.IdempotencyKey
-        });
+            case BillerPaymentOutcome.Succeeded:
+                savedCustomerWallet.CaptureHold(paymentId, reference);
 
-        _db.AuditLogs.Add(new AuditLog(
-            Guid.NewGuid(), actorId, actorType,
-            "PaymentInitiated", nameof(Payment), payment.Id.ToString(),
-            "Customer initiated a bill payment.", paymentDetails));
-        _db.AuditLogs.Add(new AuditLog(
-            Guid.NewGuid(), actorId, actorType,
-            "WalletHoldPlaced", nameof(Wallet), customerWallet.Id.ToString(),
-            "Funds were held before submitting the payment to the biller.", paymentDetails));
+                savedPayment.MarkCompleted(
+                    billerResult.TransactionReference,
+                    command.AgentId.HasValue,
+                    savedAgentWallet);
+                break;
 
-        _db.Payments.Add(payment);
+            case BillerPaymentOutcome.Failed:
+                var failureReason =
+                    billerResult.FailureReason ?? "Biller payment failed.";
 
-        _db.ChangeTracker.DetectChanges();
+                savedCustomerWallet.ReleaseHold(paymentId, failureReason);
+                savedPayment.MarkFailed(failureReason);
+                savedPayment.MarkRefunded();
+                break;
 
-        // Explicitly mark the new hold and ledger entries as Added.
-        foreach (var entry in _db.ChangeTracker.Entries<WalletHold>())
-        {
-            if (entry.Entity.PaymentId == paymentId)
-                entry.State = EntityState.Added;
+            case BillerPaymentOutcome.Unknown:
+                savedPayment.MarkUnknown(
+                    billerResult.FailureReason ??
+                    "Biller payment result is unknown. Funds remain on hold.");
+                break;
+
+            default:
+                throw new InvalidOperationException(
+                    "Unsupported biller payment outcome.");
         }
 
-        foreach (var entry in _db.ChangeTracker.Entries<LedgerEntry>())
-        {
-            if (entry.Entity.PaymentId == paymentId)
-                entry.State = EntityState.Added;
-        }
-
-        // Remember existing tracked IDs before the first save.
-        var existingLedgerIds = _db.ChangeTracker
-            .Entries<LedgerEntry>()
-            .Select(x => x.Entity.Id)
-            .ToHashSet();
-
-        var existingHistoryIds = _db.ChangeTracker
-            .Entries<PaymentStateHistory>()
-            .Select(x => x.Entity.Id)
-            .ToHashSet();
-
-        await _db.SaveChangesAsync(cancellationToken);
-
-        // Execute the biller request.
-        var billerResult = await _gateway.PayAsync(
-            command.AccountIdentifier,
-            command.BillAmount,
-            cancellationToken);
-
-        if (billerResult.IsSuccess)
-        {
-            customerWallet.CaptureHold(paymentId, reference);
-
-            payment.MarkCompleted(
-                billerResult.TransactionReference!,
-                command.AgentId.HasValue,
-                agentWallet);
-        }
-        else
-        {
-            var failureReason =
-                billerResult.FailureReason ?? "Biller payment failed.";
-
-            customerWallet.ReleaseHold(paymentId, failureReason);
-
-            payment.MarkFailed(failureReason);
-            payment.MarkRefunded();
-        }
-
-        var finalAction = payment.Status == PaymentStatus.Completed
-            ? "PaymentCompleted"
-            : "PaymentFailedAndRefunded";
         var resultDetails = JsonSerializer.Serialize(new
         {
             paymentReference = reference,
-            payment.Status,
-            payment.BillerTxRef,
-            payment.FailureReason,
-            payment.AgentCommission
+            status = savedPayment.Status.ToString(),
+            savedPayment.BillerTxRef,
+            savedPayment.FailureReason,
+            savedPayment.AgentCommission
         });
+        var actorId = command.AgentId ?? savedCustomerWallet.UserId;
+        var actorType = command.AgentId.HasValue ? AuditActorType.Agent : AuditActorType.Customer;
         _db.AuditLogs.Add(new AuditLog(
             Guid.NewGuid(), actorId, actorType,
-            finalAction, nameof(Payment), payment.Id.ToString(),
-            TruncateAuditReason(payment.FailureReason ?? "Biller payment result was recorded."), resultDetails));
+            savedPayment.Status == PaymentStatus.Completed ? "PaymentCompleted" : "PaymentResultRecorded",
+            nameof(Payment), savedPayment.Id.ToString(),
+            savedPayment.FailureReason ?? "Biller payment result was recorded.", resultDetails));
         _db.AuditLogs.Add(new AuditLog(
             Guid.NewGuid(), actorId, actorType,
-            payment.Status == PaymentStatus.Completed ? "WalletHoldCaptured" : "WalletHoldReleased",
-            nameof(Wallet), customerWallet.Id.ToString(),
-            payment.Status == PaymentStatus.Completed
-                ? "The payment was confirmed and held funds were captured."
-                : "The biller refused the payment and held funds were returned.",
-            resultDetails));
+            savedPayment.Status == PaymentStatus.Completed ? "WalletHoldCaptured" : "WalletHoldReleased",
+            nameof(Wallet), savedCustomerWallet.Id.ToString(),
+            "The biller payment result was recorded.", resultDetails));
+        if (savedPayment.Status is PaymentStatus.Completed or PaymentStatus.Refunded)
+            AddCustomerPaymentNotifications(customer, savedPayment);
 
-        if (payment.AgentId.HasValue && payment.AgentCommission > 0m && agentWallet is not null)
-        {
-            _db.AuditLogs.Add(new AuditLog(
-                Guid.NewGuid(), null, AuditActorType.System,
-                "AgentCommissionCredited", nameof(Wallet), agentWallet.Id.ToString(),
-                "Commission was credited after successful payment completion.", resultDetails));
-        }
+        await _db.SaveChangesAsync(CancellationToken.None);
+        await resultTransaction.CommitAsync(CancellationToken.None);
 
-        AddCustomerPaymentNotifications(customerWallet.User, payment);
-
-        // Detect entities added to aggregate collections after the first save.
-        _db.ChangeTracker.DetectChanges();
-
-        // New ledger entries must be INSERTs, not UPDATEs.
-        foreach (var entry in _db.ChangeTracker.Entries<LedgerEntry>())
-        {
-            if (entry.Entity.PaymentId == paymentId &&
-                !existingLedgerIds.Contains(entry.Entity.Id))
-            {
-                entry.State = EntityState.Added;
-            }
-        }
-
-        // New payment history records must also be INSERTs.
-        foreach (var entry in _db.ChangeTracker.Entries<PaymentStateHistory>())
-        {
-            if (entry.Entity.PaymentId == paymentId &&
-                !existingHistoryIds.Contains(entry.Entity.Id))
-            {
-                entry.State = EntityState.Added;
-            }
-        }
-
-        await _db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-
-        return Map(payment, promotionApplied);
+        return Map(savedPayment, promotionApplied);
     }
 
     private void AddCustomerPaymentNotifications(User? customer, Payment payment)
     {
-        if (customer is null || payment.Status is not (PaymentStatus.Completed or PaymentStatus.Refunded))
-            return;
-
+        if (customer is null) return;
         var completed = payment.Status == PaymentStatus.Completed;
         var template = completed ? "PAYMENT_COMPLETED" : "PAYMENT_FAILED";
         var body = completed
             ? $"Payment {payment.Reference} completed. Total: {payment.TotalAmount:0.00} EGP."
-            : $"Payment {payment.Reference} failed and the held funds were returned. {payment.FailureReason}";
-
+            : $"Payment {payment.Reference} failed and held funds were returned. {payment.FailureReason}";
         _db.Notifications.Add(new Notification(
-            Guid.NewGuid(), payment.Id, customer.Id,
-            NotificationChannel.Sms, template, customer.Phone, body));
+            Guid.NewGuid(), payment.Id, customer.Id, NotificationChannel.Sms, template, customer.Phone, body));
         _db.Notifications.Add(new Notification(
-            Guid.NewGuid(), payment.Id, customer.Id,
-            NotificationChannel.Push, template, customer.Id.ToString(), body));
+            Guid.NewGuid(), payment.Id, customer.Id, NotificationChannel.Push, template, customer.Id.ToString(), body));
     }
-
-    private static string TruncateAuditReason(string reason) =>
-        reason.Length <= MaximumAuditReasonLength
-            ? reason
-            : reason[..MaximumAuditReasonLength];
 
     private static CreatePaymentResult Map(
         Payment payment,

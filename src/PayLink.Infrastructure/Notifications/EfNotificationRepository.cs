@@ -6,7 +6,9 @@ using PayLink.Infrastructure.Data;
 
 namespace PayLink.Infrastructure.Notifications;
 
-public sealed class EfNotificationRepository : INotificationRepository
+public sealed class EfNotificationRepository :
+    INotificationRepository,
+    PayLink.Application.Notifications.Services.INotificationRepository
 {
     private readonly PayLinkDbContext _db;
 
@@ -47,5 +49,21 @@ public sealed class EfNotificationRepository : INotificationRepository
     {
         ArgumentNullException.ThrowIfNull(notification);
         await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Notification>> GetByUserIdAsync(
+        Guid userId,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        return await _db.Notifications
+            .AsNoTracking()
+            .Where(n => n.UserId == userId)
+            .OrderByDescending(n => n.CreatedAt)
+            .ThenByDescending(n => n.Id)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(cancellationToken);
     }
 }

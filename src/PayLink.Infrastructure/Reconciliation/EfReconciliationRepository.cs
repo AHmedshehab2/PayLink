@@ -6,7 +6,9 @@ using PayLink.Infrastructure.Data;
 
 namespace PayLink.Infrastructure.Reconciliation;
 
-public sealed class EfReconciliationRepository : IReconciliationRepository
+public sealed class EfReconciliationRepository :
+    IReconciliationRepository,
+    PayLink.Application.Reconciliation.Services.IReconciliationRepository
 {
     private readonly PayLinkDbContext _db;
 
@@ -84,5 +86,20 @@ public sealed class EfReconciliationRepository : IReconciliationRepository
     {
         var start = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         return (start, start.AddDays(1));
+    }
+
+    public async Task<IReadOnlyList<ReconciliationDiscrepancy>> GetDiscrepanciesAsync(
+        DiscrepancyResolutionStatus? status = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _db.ReconciliationDiscrepancies.AsNoTracking();
+
+        if (status.HasValue)
+            query = query.Where(d => d.ResolutionStatus == status.Value);
+
+        return await query
+            .OrderByDescending(d => d.CreatedAt)
+            .ThenByDescending(d => d.Id)
+            .ToListAsync(cancellationToken);
     }
 }

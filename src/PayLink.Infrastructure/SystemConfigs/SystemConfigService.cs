@@ -1,7 +1,5 @@
-
 using Microsoft.EntityFrameworkCore;
 using PayLink.Application.SystemConfigs;
-using PayLink.Domain.Entities;
 using PayLink.Domain.Exceptions;
 using PayLink.Infrastructure.Data;
 
@@ -30,6 +28,22 @@ public sealed class SystemConfigService : ISystemConfigService
                 cancellationToken);
 
         return config?.ConfigValue;
+    }
+
+    public async Task<IReadOnlyList<SystemConfigDto>> GetAllAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.SystemConfigs
+            .AsNoTracking()
+            .OrderBy(c => c.ConfigKey)
+            .Select(c => new SystemConfigDto(
+                c.ConfigKey,
+                c.ConfigValue,
+                c.ValueType,
+                c.Description,
+                c.UpdatedBy,
+                c.UpdatedAt))
+            .ToListAsync(cancellationToken);
     }
 
     public async Task SetValueAsync(
