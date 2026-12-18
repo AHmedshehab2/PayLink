@@ -53,22 +53,22 @@ public class SystemConfigServiceTests
 
         var adminId = Guid.NewGuid();
 
-       var admin = new User(
-         Guid.NewGuid(),
-            "Test Admin",
-            "01000000000",
-            "admin@test.com",
-            "hashed-password",
-    PayLink.Domain.Enums.UserRole.Admin);
+        var admin = new User(
+          Guid.NewGuid(),
+             "Test Admin",
+             "01000000000",
+             "admin@test.com",
+             "hashed-password",
+     PayLink.Domain.Enums.UserRole.Admin);
 
-       context.Users.Add(admin);
+        context.Users.Add(admin);
 
         context.SystemConfigs.Add(
             new SystemConfig("DailyLimit", "5000", "decimal", "Daily payment limit"));
 
         await context.SaveChangesAsync();
 
-       
+
 
         var service = new SystemConfigService(context);
 
