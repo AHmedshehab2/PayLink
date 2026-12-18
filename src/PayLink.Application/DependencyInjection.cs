@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using PayLink.Application.Accounts;
 using PayLink.Application.Billers;
+using PayLink.Application.Payments;
+using PayLink.Application.Refunds;
 using PayLink.Application.Wallets;
 
 namespace PayLink.Application;
@@ -10,6 +12,13 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddScoped<IGetActiveBillersHandler, GetActiveBillersHandler>();
+        return services;
+    }
+
+    /// <summary>Registers bill inquiry once an infrastructure biller adapter is available.</summary>
+    public static IServiceCollection AddBillInquiryApplication(this IServiceCollection services)
+    {
+        services.AddScoped<IInquireBillHandler, BillerInquiryHandler>();
         return services;
     }
 
@@ -25,6 +34,24 @@ public static class DependencyInjection
         services.AddScoped<IGetWalletSummaryHandler, GetWalletSummaryHandler>();
         services.AddScoped<IGetWalletHistoryHandler, GetWalletHistoryHandler>();
         services.AddScoped<ITopUpWalletHandler, TopUpWalletHandler>();
+        return services;
+    }
+
+    /// <summary>Registers payment initiation and customer payment history workflows.</summary>
+    public static IServiceCollection AddPaymentApplication(this IServiceCollection services)
+    {
+        services.AddBillInquiryApplication();
+        services.AddScoped<IInitiatePaymentHandler, InitiatePaymentHandler>();
+        services.AddScoped<IGetCustomerPaymentHistoryHandler, GetCustomerPaymentHistoryHandler>();
+        services.AddScoped<IGetCustomerPaymentDetailsHandler, GetCustomerPaymentDetailsHandler>();
+        return services;
+    }
+
+    /// <summary>Registers customer refund requests and support/admin refund decisions.</summary>
+    public static IServiceCollection AddRefundApplication(this IServiceCollection services)
+    {
+        services.AddScoped<IRequestRefundHandler, RequestRefundHandler>();
+        services.AddScoped<IDecideRefundHandler, DecideRefundHandler>();
         return services;
     }
 }

@@ -6,4 +6,9 @@ namespace PayLink.Application.Billers;
 public interface IBillerRepository
 {
     Task<IReadOnlyList<Biller>> GetActiveAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Returns an active service with its active biller, or null when unavailable.</summary>
+    Task<BillerService?> GetActiveServiceAsync(
+        Guid serviceId,
+        CancellationToken cancellationToken = default);
 }

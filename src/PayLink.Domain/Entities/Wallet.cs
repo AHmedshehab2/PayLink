@@ -95,6 +95,7 @@ public class Wallet : BaseEntity
             amount,
             reference: topUp.Id.ToString(),
             description: $"Wallet top-up ({method})."));
+        IncrementVersion();
 
         return topUp;
     }
@@ -113,6 +114,7 @@ public class Wallet : BaseEntity
 
         _ledgerEntries.Add(new LedgerEntry(Guid.NewGuid(), Id, paymentId, Enums.LedgerEntryType.Hold, Enums.BalanceBucket.Available, amount, reference, "Hold funds for payment (available)."));
         _ledgerEntries.Add(new LedgerEntry(Guid.NewGuid(), Id, paymentId, Enums.LedgerEntryType.Hold, Enums.BalanceBucket.Held, amount, reference, "Hold funds for payment (held)."));
+        IncrementVersion();
 
         return hold;
     }
@@ -124,6 +126,7 @@ public class Wallet : BaseEntity
 
         _ledgerEntries.Add(new LedgerEntry(Guid.NewGuid(), Id, paymentId, Enums.LedgerEntryType.ReleaseHold, Enums.BalanceBucket.Held, hold.Amount, reference, "Release held funds."));
         _ledgerEntries.Add(new LedgerEntry(Guid.NewGuid(), Id, paymentId, Enums.LedgerEntryType.ReleaseHold, Enums.BalanceBucket.Available, hold.Amount, reference, "Return funds to available."));
+        IncrementVersion();
     }
 
     public void CaptureHold(Guid paymentId, string reference)
@@ -132,6 +135,7 @@ public class Wallet : BaseEntity
         hold.Capture();
 
         _ledgerEntries.Add(new LedgerEntry(Guid.NewGuid(), Id, paymentId, Enums.LedgerEntryType.Capture, Enums.BalanceBucket.Held, hold.Amount, reference, "Capture held funds for completed payment."));
+        IncrementVersion();
     }
 
     public void CreditCommission(decimal amount, Guid? paymentId, string reference, string description)
@@ -139,6 +143,7 @@ public class Wallet : BaseEntity
         if (amount <= 0)
             throw new DomainValidationException("Commission amount must be greater than zero.");
         _ledgerEntries.Add(new LedgerEntry(Guid.NewGuid(), Id, paymentId, Enums.LedgerEntryType.Commission, Enums.BalanceBucket.Available, amount, reference, description));
+        IncrementVersion();
     }
 
     public void CreditRefund(decimal amount, Guid? paymentId, string reference, string description)
@@ -146,6 +151,7 @@ public class Wallet : BaseEntity
         if (amount <= 0)
             throw new DomainValidationException("Refund amount must be greater than zero.");
         _ledgerEntries.Add(new LedgerEntry(Guid.NewGuid(), Id, paymentId, Enums.LedgerEntryType.Refund, Enums.BalanceBucket.Available, amount, reference, description));
+        IncrementVersion();
     }
 
     private WalletHold GetActiveHold(Guid paymentId)
@@ -155,4 +161,6 @@ public class Wallet : BaseEntity
             throw new DomainException("No active hold exists for this payment.");
         return hold;
     }
+
+    private void IncrementVersion() => Version++;
 }

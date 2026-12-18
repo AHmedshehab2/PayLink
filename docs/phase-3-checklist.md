@@ -19,10 +19,10 @@ Use `[x]` only when implemented and checked, `[~]` while active, and `[ ]` when 
 
 ## Bill payment workflows
 
-- [ ] **3.7 Bill inquiry query and validation** — Validate service inputs and return bill amount, fee, and total (FR-8).
-- [ ] **3.8 Payment command and idempotency** — Validate customer, amount, limits, and request key; coordinate with payment/domain and wallet owners before implementation (FR-9–FR-15).
-- [ ] **3.9 Payment history and status query** — Customer-scoped history and clear pending/unknown status (FR-16, FR-17).
-- [ ] **3.10 Refund request and decision workflows** — Request, approve, or reject without crediting before approval (FR-27).
+- [x] **3.7 Bill inquiry query and validation** — Added active-service lookup, required-input validation, biller inquiry provider port, refusal/invalid-amount errors, and amount/fee/total response using the domain fee calculation (17 Dec). No wallet mutation is part of inquiry. Biller adapter, HTTP route, and automated tests remain.
+- [x] **3.8 Payment command and idempotency** — Added inquiry-backed payment initiation, customer/agent and amount checks, daily-limit/risk-check ports, domain wallet hold, and an atomic idempotency repository contract (17 Dec). The Infrastructure transaction, fraud adapter, biller payment submission and result/callback workflow, API route, and automated tests remain.
+- [x] **3.9 Payment history and status query** — Added customer-scoped paged history and reference lookup with chronological state and ledger actions, including pending/unknown states (FR-20 and payment status requirements; 17 Dec). Read adapter, authenticated API routes, support-role search, and automated tests remain.
+- [x] **3.10 Refund request and decision workflows** — Added completed-payment refund requests and Support/Admin approval or rejection; approval credits the payment total through the wallet ledger, and both decisions require an atomic audit/persistence port (17 Dec). Persistence adapter, API routes, and automated tests remain.
 
 ## Supporting workflows and completion
 

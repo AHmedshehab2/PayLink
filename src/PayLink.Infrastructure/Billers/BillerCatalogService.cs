@@ -25,4 +25,18 @@ public sealed class BillerCatalogService : IBillerRepository
             .OrderBy(biller => biller.Name)
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<BillerService?> GetActiveServiceAsync(
+        Guid serviceId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.BillerServices
+            .AsNoTracking()
+            .Include(service => service.Biller)
+            .Where(service => service.Id == serviceId
+                && service.IsActive
+                && service.Biller != null
+                && service.Biller.IsActive)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
 }
