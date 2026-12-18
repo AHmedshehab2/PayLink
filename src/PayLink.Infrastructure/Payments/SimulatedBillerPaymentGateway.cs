@@ -1,7 +1,14 @@
 namespace PayLink.Infrastructure.Payments;
 
+public enum BillerPaymentOutcome
+{
+    Succeeded,
+    Failed,
+    Unknown
+}
+
 public sealed record BillerPaymentResult(
-    bool IsSuccess,
+    BillerPaymentOutcome Outcome,
     string? TransactionReference,
     string? FailureReason);
 
@@ -20,10 +27,14 @@ public sealed class SimulatedBillerPaymentGateway : IBillerPaymentGateway
         decimal amount,
         CancellationToken cancellationToken)
     {
-        // Simulated confirmation. No real external payment is sent.
+        cancellationToken.ThrowIfCancellationRequested();
+
         var reference = $"SIM-{Guid.NewGuid():N}";
 
         return Task.FromResult(
-            new BillerPaymentResult(true, reference, null));
+            new BillerPaymentResult(
+                BillerPaymentOutcome.Succeeded,
+                reference,
+                null));
     }
 }

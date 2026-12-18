@@ -4,6 +4,7 @@ using PayLink.Infrastructure.Data;
 using PayLink.Application.Billers;
 using PayLink.Application;
 using PayLink.Application.Payments;
+using PayLink.API;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,12 +12,16 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// Register OpenAPI
+// Register OpenAPI and centralized exception handling.
 builder.Services.AddOpenApi();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 var app = builder.Build();
 
 // Configure the HTTP request pipeline
+app.UseExceptionHandler();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -57,22 +62,11 @@ app.MapPost("/api/payments", async (
     CreatePaymentHandler handler,
     CancellationToken cancellationToken) =>
 {
-    try
-    {
-        var result = await handler.HandleAsync(
-            command,
-            cancellationToken);
+    var result = await handler.HandleAsync(
+        command,
+        cancellationToken);
 
-        return Results.Ok(result);
-    }
-    catch (ArgumentException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
-    catch (InvalidOperationException ex)
-    {
-        return Results.BadRequest(new { error = ex.Message });
-    }
+    return Results.Ok(result);
 });
 
 app.Run();

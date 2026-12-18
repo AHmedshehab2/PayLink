@@ -11,7 +11,9 @@ public sealed class WalletHoldConfiguration : IEntityTypeConfiguration<WalletHol
         builder.ToTable("wallet_holds");
         builder.HasKey(x => x.Id);
 
-        builder.Property(x => x.Id).HasColumnName("id");
+        builder.Property(x => x.Id)
+    .HasColumnName("id")
+    .ValueGeneratedNever();;
         builder.Property(x => x.WalletId).HasColumnName("wallet_id").IsRequired();
         builder.Property(x => x.PaymentId).HasColumnName("payment_id").IsRequired();
         builder.Property(x => x.Amount).HasColumnName("amount").HasPrecision(19, 4).IsRequired();

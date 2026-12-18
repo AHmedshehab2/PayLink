@@ -1,7 +1,4 @@
 
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using PayLink.Application.Payments;
 using PayLink.Domain.Entities;
@@ -55,158 +52,176 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
         bool promotionApplied,
         CancellationToken cancellationToken)
     {
-        await using var transaction =
-            await _db.Database.BeginTransactionAsync(cancellationToken);
+        Guid paymentId;
+        string reference;
 
-        var existing = await _db.Payments
-            .FirstOrDefaultAsync(
-                x => x.IdempotencyKey == command.IdempotencyKey,
-                cancellationToken);
-
-        if (existing is not null)
+        // Phase 1: Create payment and reserve customer funds.
+        await using (var transaction =
+            await _db.Database.BeginTransactionAsync(cancellationToken))
         {
+            var existing = await _db.Payments
+                .FirstOrDefaultAsync(
+                    x => x.IdempotencyKey == command.IdempotencyKey,
+                    cancellationToken);
+
+            if (existing is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+                return Map(existing, promotionApplied);
+            }
+
+            var customerWallet = await _db.Wallets
+                .Include(x => x.LedgerEntries)
+                .Include(x => x.Holds)
+                .FirstOrDefaultAsync(
+                    x => x.Id == command.CustomerWalletId,
+                    cancellationToken);
+
+            if (customerWallet is null)
+                throw new InvalidOperationException("Customer wallet not found.");
+
+            Wallet? agentWallet = null;
+
+            if (command.AgentId.HasValue)
+            {
+                var agent = await _db.Users
+                    .FirstOrDefaultAsync(
+                        x => x.Id == command.AgentId.Value,
+                        cancellationToken);
+
+                if (agent is null || agent.Role != UserRole.Agent)
+                    throw new InvalidOperationException("Invalid agent.");
+
+                agentWallet = await _db.Wallets
+                    .FirstOrDefaultAsync(
+                        x => x.UserId == command.AgentId.Value,
+                        cancellationToken);
+
+                if (agentWallet is null)
+                    throw new InvalidOperationException("Agent wallet not found.");
+            }
+
+            paymentId = Guid.NewGuid();
+            reference = $"PAY-{Guid.NewGuid():N}";
+
+            var payment = new Payment(
+                paymentId,
+                reference,
+                command.IdempotencyKey,
+                command.CustomerWalletId,
+                command.AgentId,
+                command.BillerServiceId,
+                command.AccountIdentifier,
+                command.BillAmount,
+                serviceFee);
+
+            customerWallet.PlaceHold(
+                paymentId,
+                command.BillAmount + serviceFee,
+                reference);
+
+            payment.MarkFundsHeld();
+            payment.MarkSentToBiller();
+
+            _db.Payments.Add(payment);
+
+            await _db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return Map(existing, promotionApplied);
         }
 
-        var customerWallet = await _db.Wallets
+        // Phase 2: Call the external gateway without holding database locks.
+        _db.ChangeTracker.Clear();
+
+        BillerPaymentResult billerResult;
+
+        try
+        {
+            billerResult = await _gateway.PayAsync(
+                command.AccountIdentifier,
+                command.BillAmount,
+                cancellationToken);
+        }
+        catch (Exception)
+        {
+            billerResult = new BillerPaymentResult(
+                BillerPaymentOutcome.Unknown,
+                null,
+                "No definite response received from biller.");
+        }
+
+        // Phase 3: Load fresh entities and persist the gateway outcome.
+        await using var resultTransaction =
+            await _db.Database.BeginTransactionAsync(CancellationToken.None);
+
+        var savedPayment = await _db.Payments
+            .Include(x => x.StateHistory)
+            .FirstOrDefaultAsync(
+                x => x.Id == paymentId,
+                CancellationToken.None);
+
+        if (savedPayment is null)
+            throw new InvalidOperationException("Payment record was not found.");
+
+        var savedCustomerWallet = await _db.Wallets
             .Include(x => x.LedgerEntries)
             .Include(x => x.Holds)
             .FirstOrDefaultAsync(
                 x => x.Id == command.CustomerWalletId,
-                cancellationToken);
+                CancellationToken.None);
 
-        if (customerWallet is null)
+        if (savedCustomerWallet is null)
             throw new InvalidOperationException("Customer wallet not found.");
 
-        Wallet? agentWallet = null;
+        Wallet? savedAgentWallet = null;
 
         if (command.AgentId.HasValue)
         {
-            var agent = await _db.Users
-                .FirstOrDefaultAsync(
-                    x => x.Id == command.AgentId.Value,
-                    cancellationToken);
-
-            if (agent is null || agent.Role != UserRole.Agent)
-                throw new InvalidOperationException("Invalid agent.");
-
-            agentWallet = await _db.Wallets
+            savedAgentWallet = await _db.Wallets
                 .Include(x => x.LedgerEntries)
                 .Include(x => x.Holds)
                 .FirstOrDefaultAsync(
                     x => x.UserId == command.AgentId.Value,
-                    cancellationToken);
+                    CancellationToken.None);
 
-            if (agentWallet is null)
+            if (savedAgentWallet is null)
                 throw new InvalidOperationException("Agent wallet not found.");
         }
 
-        var paymentId = Guid.NewGuid();
-        var reference = $"PAY-{Guid.NewGuid():N}";
-
-        var payment = new Payment(
-            paymentId,
-            reference,
-            command.IdempotencyKey,
-            command.CustomerWalletId,
-            command.AgentId,
-            command.BillerServiceId,
-            command.AccountIdentifier,
-            command.BillAmount,
-            serviceFee);
-
-        customerWallet.PlaceHold(
-            paymentId,
-            command.BillAmount + serviceFee,
-            reference);
-
-        payment.MarkFundsHeld();
-        payment.MarkSentToBiller();
-
-        _db.Payments.Add(payment);
-
-        _db.ChangeTracker.DetectChanges();
-
-        // Explicitly mark the new hold and ledger entries as Added.
-        foreach (var entry in _db.ChangeTracker.Entries<WalletHold>())
+        switch (billerResult.Outcome)
         {
-            if (entry.Entity.PaymentId == paymentId)
-                entry.State = EntityState.Added;
+            case BillerPaymentOutcome.Succeeded:
+                savedCustomerWallet.CaptureHold(paymentId, reference);
+
+                savedPayment.MarkCompleted(
+                    billerResult.TransactionReference,
+                    command.AgentId.HasValue,
+                    savedAgentWallet);
+                break;
+
+            case BillerPaymentOutcome.Failed:
+                var failureReason =
+                    billerResult.FailureReason ?? "Biller payment failed.";
+
+                savedCustomerWallet.ReleaseHold(paymentId, failureReason);
+                savedPayment.MarkFailed(failureReason);
+                savedPayment.MarkRefunded();
+                break;
+
+            case BillerPaymentOutcome.Unknown:
+                savedPayment.MarkUnknown(
+                    billerResult.FailureReason ??
+                    "Biller payment result is unknown. Funds remain on hold.");
+                break;
+
+            default:
+                throw new InvalidOperationException(
+                    "Unsupported biller payment outcome.");
         }
 
-        foreach (var entry in _db.ChangeTracker.Entries<LedgerEntry>())
-        {
-            if (entry.Entity.PaymentId == paymentId)
-                entry.State = EntityState.Added;
-        }
+        await _db.SaveChangesAsync(CancellationToken.None);
+        await resultTransaction.CommitAsync(CancellationToken.None);
 
-        // Remember existing tracked IDs before the first save.
-        var existingLedgerIds = _db.ChangeTracker
-            .Entries<LedgerEntry>()
-            .Select(x => x.Entity.Id)
-            .ToHashSet();
-
-        var existingHistoryIds = _db.ChangeTracker
-            .Entries<PaymentStateHistory>()
-            .Select(x => x.Entity.Id)
-            .ToHashSet();
-
-        await _db.SaveChangesAsync(cancellationToken);
-
-        // Execute the biller request.
-        var billerResult = await _gateway.PayAsync(
-            command.AccountIdentifier,
-            command.BillAmount,
-            cancellationToken);
-
-        if (billerResult.IsSuccess)
-        {
-            customerWallet.CaptureHold(paymentId, reference);
-
-            payment.MarkCompleted(
-                billerResult.TransactionReference!,
-                command.AgentId.HasValue,
-                agentWallet);
-        }
-        else
-        {
-            var failureReason =
-                billerResult.FailureReason ?? "Biller payment failed.";
-
-            customerWallet.ReleaseHold(paymentId, failureReason);
-
-            payment.MarkFailed(failureReason);
-            payment.MarkRefunded();
-        }
-
-        // Detect entities added to aggregate collections after the first save.
-        _db.ChangeTracker.DetectChanges();
-
-        // New ledger entries must be INSERTs, not UPDATEs.
-        foreach (var entry in _db.ChangeTracker.Entries<LedgerEntry>())
-        {
-            if (entry.Entity.PaymentId == paymentId &&
-                !existingLedgerIds.Contains(entry.Entity.Id))
-            {
-                entry.State = EntityState.Added;
-            }
-        }
-
-        // New payment history records must also be INSERTs.
-        foreach (var entry in _db.ChangeTracker.Entries<PaymentStateHistory>())
-        {
-            if (entry.Entity.PaymentId == paymentId &&
-                !existingHistoryIds.Contains(entry.Entity.Id))
-            {
-                entry.State = EntityState.Added;
-            }
-        }
-
-        await _db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-
-        return Map(payment, promotionApplied);
+        return Map(savedPayment, promotionApplied);
     }
 
     private static CreatePaymentResult Map(

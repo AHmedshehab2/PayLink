@@ -21,7 +21,7 @@ public class Wallet : BaseEntity
     public IReadOnlyCollection<WalletHold> Holds => _holds.AsReadOnly();
     public IReadOnlyCollection<LedgerEntry> LedgerEntries => _ledgerEntries.AsReadOnly();
 
-    private Wallet() { } // For EF Core
+    private Wallet() { }
 
     public Wallet(Guid id, Guid userId, string currency = "EGP") : base(id)
     {
@@ -114,7 +114,7 @@ public class Wallet : BaseEntity
             Enums.LedgerEntryType.TopUp,
             Enums.BalanceBucket.Available,
             amount,
-            reference: topUp.Id.ToString(),
+            reference: externalRef,
             description: $"Wallet top-up ({method})."));
 
         IncrementVersion();
