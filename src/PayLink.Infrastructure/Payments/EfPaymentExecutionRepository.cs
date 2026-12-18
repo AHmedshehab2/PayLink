@@ -137,6 +137,7 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
         try
         {
             billerResult = await _gateway.PayAsync(
+                command.BillerServiceId,
                 command.AccountIdentifier,
                 command.BillAmount,
                 cancellationToken);
@@ -196,6 +197,12 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
                     billerResult.TransactionReference,
                     command.AgentId.HasValue,
                     savedAgentWallet);
+
+                AddPaymentNotification(
+                    savedPayment.Id,
+                    savedCustomerWallet.UserId,
+                    "PAYMENT_COMPLETED",
+                    $"Payment {savedPayment.Reference} completed. Amount {savedPayment.TotalAmount:N2} EGP.");
                 break;
 
             case BillerPaymentOutcome.Failed:
@@ -205,12 +212,24 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
                 savedCustomerWallet.ReleaseHold(paymentId, failureReason);
                 savedPayment.MarkFailed(failureReason);
                 savedPayment.MarkRefunded();
+
+                AddPaymentNotification(
+                    savedPayment.Id,
+                    savedCustomerWallet.UserId,
+                    "PAYMENT_FAILED",
+                    $"Payment {savedPayment.Reference} failed: {failureReason}");
                 break;
 
             case BillerPaymentOutcome.Unknown:
-                savedPayment.MarkUnknown(
-                    billerResult.FailureReason ??
-                    "Biller payment result is unknown. Funds remain on hold.");
+                var unknownReason = billerResult.FailureReason ??
+                    "Biller payment result is unknown. Funds remain on hold.";
+                savedPayment.MarkUnknown(unknownReason);
+
+                AddPaymentNotification(
+                    savedPayment.Id,
+                    savedCustomerWallet.UserId,
+                    "PAYMENT_UNKNOWN",
+                    $"Payment {savedPayment.Reference} is being processed. {unknownReason}");
                 break;
 
             default:
@@ -222,6 +241,20 @@ public sealed class EfPaymentExecutionRepository : IPaymentExecutionRepository
         await resultTransaction.CommitAsync(CancellationToken.None);
 
         return Map(savedPayment, promotionApplied);
+    }
+
+    private void AddPaymentNotification(Guid paymentId, Guid userId, string templateCode, string body)
+    {
+        var notification = new Notification(
+            Guid.NewGuid(),
+            paymentId,
+            userId,
+            NotificationChannel.Push,
+            templateCode,
+            userId.ToString(),
+            body);
+        notification.MarkSent();
+        _db.Notifications.Add(notification);
     }
 
     private static CreatePaymentResult Map(

@@ -141,6 +141,7 @@ internal sealed class FakeBillerPaymentGateway : IBillerPaymentGateway
     }
 
     public Task<BillerPaymentResult> PayAsync(
+        Guid billerServiceId,
         string accountIdentifier,
         decimal amount,
         CancellationToken cancellationToken)

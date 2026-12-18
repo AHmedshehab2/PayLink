@@ -1,3 +1,8 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using PayLink.Infrastructure.Data;
+
 namespace PayLink.Infrastructure.Payments;
 
 public enum BillerPaymentOutcome
@@ -15,6 +20,7 @@ public sealed record BillerPaymentResult(
 public interface IBillerPaymentGateway
 {
     Task<BillerPaymentResult> PayAsync(
+        Guid billerServiceId,
         string accountIdentifier,
         decimal amount,
         CancellationToken cancellationToken);
@@ -22,19 +28,113 @@ public interface IBillerPaymentGateway
 
 public sealed class SimulatedBillerPaymentGateway : IBillerPaymentGateway
 {
-    public Task<BillerPaymentResult> PayAsync(
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
+    private readonly PayLinkDbContext _db;
+
+    public SimulatedBillerPaymentGateway(PayLinkDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<BillerPaymentResult> PayAsync(
+        Guid billerServiceId,
         string accountIdentifier,
         decimal amount,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var reference = $"SIM-{Guid.NewGuid():N}";
+        var service = await _db.BillerServices
+            .AsNoTracking()
+            .Include(s => s.Biller)
+            .FirstOrDefaultAsync(s => s.Id == billerServiceId, cancellationToken);
 
-        return Task.FromResult(
-            new BillerPaymentResult(
+        if (service?.Biller is null || !service.Biller.IsActive)
+        {
+            return new BillerPaymentResult(
+                BillerPaymentOutcome.Failed,
+                null,
+                "Biller service is unavailable.");
+        }
+
+        var baseUrl = service.Biller.BaseUrl.TrimEnd('/');
+
+        // Backward-compatible simulation mode (used by tests / local runs without mock services).
+        if (string.IsNullOrWhiteSpace(baseUrl) ||
+            baseUrl.StartsWith("simulate", StringComparison.OrdinalIgnoreCase) ||
+            baseUrl.Contains("example.com", StringComparison.OrdinalIgnoreCase) ||
+            baseUrl.Contains(".mock", StringComparison.OrdinalIgnoreCase))
+        {
+            return new BillerPaymentResult(
                 BillerPaymentOutcome.Succeeded,
-                reference,
-                null));
+                $"SIM-{Guid.NewGuid():N}",
+                null);
+        }
+
+        var request = new
+        {
+            serviceCode = service.Code,
+            accountIdentifier,
+            amount,
+            reference = $"PL-{Guid.NewGuid():N}"
+        };
+
+        try
+        {
+            using var response = await Http.PostAsJsonAsync($"{baseUrl}/pay", request, cancellationToken);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return new BillerPaymentResult(
+                    BillerPaymentOutcome.Failed,
+                    null,
+                    $"Biller rejected payment ({(int)response.StatusCode}).");
+            }
+
+            using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
+            var root = doc.RootElement;
+
+            var status = root.TryGetProperty("status", out var statusProp)
+                ? statusProp.GetString()
+                : "ok";
+
+            var txRef = root.TryGetProperty("transactionReference", out var txProp)
+                ? txProp.GetString()
+                : (root.TryGetProperty("transaction_ref", out var txProp2) ? txProp2.GetString() : null);
+
+            if (string.Equals(status, "failed", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(status, "error", StringComparison.OrdinalIgnoreCase))
+            {
+                var reason = root.TryGetProperty("message", out var msg) ? msg.GetString() : "Biller reported failure.";
+                return new BillerPaymentResult(BillerPaymentOutcome.Failed, txRef, reason);
+            }
+
+            return new BillerPaymentResult(
+                BillerPaymentOutcome.Succeeded,
+                string.IsNullOrWhiteSpace(txRef) ? $"SIM-{Guid.NewGuid():N}" : txRef,
+                null);
+        }
+        catch (TaskCanceledException)
+        {
+            return new BillerPaymentResult(
+                BillerPaymentOutcome.Unknown,
+                null,
+                "No definite response received from biller (timeout).");
+        }
+        catch (HttpRequestException)
+        {
+            return new BillerPaymentResult(
+                BillerPaymentOutcome.Unknown,
+                null,
+                "No definite response received from biller (network error).");
+        }
+        catch (JsonException)
+        {
+            return new BillerPaymentResult(
+                BillerPaymentOutcome.Unknown,
+                null,
+                "Biller returned an unreadable response.");
+        }
     }
 }

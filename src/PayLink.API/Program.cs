@@ -82,6 +82,23 @@ app.MapBillerEndpoints();
 app.MapPaymentEndpoints();
 app.MapAdminAndSupportEndpoints();
 
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<PayLinkDbContext>();
+    try
+    {
+        if (db.Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            await PayLinkDbSeeder.SeedAsync(db);
+        }
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "Database migration/seed skipped or failed at startup.");
+    }
+}
+
 app.Run();
 
 public partial class Program
